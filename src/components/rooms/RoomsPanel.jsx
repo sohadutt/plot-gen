@@ -10,19 +10,11 @@ import { cn } from '../../lib/utils'
 
 function RoomRow({ room, isHovered, onFocus, onTexture, onCheckpoint }) {
   const [name, setName] = useState(room.getName())
-  const [width, setWidth] = useState(0)
-  const [depth, setDepth] = useState(0)
   const unit = Configuration.getStringValue(configDimUnit)
+  const display = (cm) => Number(cmToDisplay(cm, unit).toFixed(getDecimalPlaces(unit)))
+  const [width, setWidth] = useState(() => display(room.getWidth()))
+  const [depth, setDepth] = useState(() => display(room.getDepth()))
   const resizable = room.isSimpleRectangle()
-
-  useEffect(() => {
-    const decimals = getDecimalPlaces(unit)
-    setWidth(Number(cmToDisplay(room.getWidth(), unit).toFixed(decimals)))
-    setDepth(Number(cmToDisplay(room.getDepth(), unit).toFixed(decimals)))
-    setName(room.getName())
-    // room is a fresh object each time the floorplan recalculates, so re-derive on every render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room])
 
   const commitName = () => {
     if (name.trim() !== room.getName()) {
@@ -97,16 +89,21 @@ export function RoomsPanel({ isOpen, onClose, blueprint3d, hoveredRoomUuid }) {
 
   const refresh = useCallback(() => {
     if (!blueprint3d) return
-    setRooms(blueprint3d.model.floorplan.getRooms())
+    setRooms([...blueprint3d.model.floorplan.getRooms()])
   }, [blueprint3d])
 
   useEffect(() => {
     if (!isOpen || !blueprint3d) return
-    refresh()
+    const frame = requestAnimationFrame(refresh)
 
     const floorplan = blueprint3d.model.floorplan
     floorplan.fireOnUpdatedRooms(refresh)
     floorplan.roomNamesChangedCallbacks.add(refresh)
+    return () => {
+      cancelAnimationFrame(frame)
+      floorplan.removeOnUpdatedRooms(refresh)
+      floorplan.roomNamesChangedCallbacks.remove(refresh)
+    }
   }, [isOpen, blueprint3d, refresh])
 
   const handleFocus = (room) => {
@@ -123,6 +120,7 @@ export function RoomsPanel({ isOpen, onClose, blueprint3d, hoveredRoomUuid }) {
       {isOpen && <div className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />}
 
       <div
+        inert={!isOpen}
         className={cn(
           'fixed bottom-0 right-0 top-0 z-50 w-full border-l border-line bg-surface md:w-[360px]',
           'transition-transform duration-300 ease-in-out',
@@ -148,7 +146,7 @@ export function RoomsPanel({ isOpen, onClose, blueprint3d, hoveredRoomUuid }) {
               <div className="space-y-2">
                 {rooms.map((room) => (
                   <RoomRow
-                    key={room.getUuid()}
+                    key={`${room.getUuid()}:${room.getWidth()}:${room.getDepth()}:${room.getName()}:${Configuration.getStringValue(configDimUnit)}`}
                     room={room}
                     isHovered={hoveredRoomUuid === room.getUuid()}
                     onFocus={() => handleFocus(room)}

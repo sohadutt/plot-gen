@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { ENDPOINTS } from './urls'
+import { API_BASE_URL, ENDPOINTS } from './urls'
 import { getItemTypeForCategory } from '../lib/constants'
 
 // ---------------------------------------------------------------------------
@@ -35,8 +35,18 @@ export function clearTokens() {
 // ---------------------------------------------------------------------------
 
 export const apiClient = axios.create()
+const guestEndpoints = new Set([
+  ENDPOINTS.AUTH_LOGIN, ENDPOINTS.AUTH_SIGNUP, ENDPOINTS.AUTH_VERIFY, ENDPOINTS.AUTH_GOOGLE,
+  ENDPOINTS.AUTH_TOKEN_REFRESH, ENDPOINTS.AUTH_FORGOT_PASSWORD, ENDPOINTS.AUTH_RESET_PASSWORD
+])
 
 apiClient.interceptors.request.use((config) => {
+  const base = new URL(`${API_BASE_URL.replace(/\/+$/, '')}/`, window.location.origin)
+  const target = new URL(apiClient.getUri(config), window.location.origin)
+  if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname)) {
+    throw new Error('Unexpected API destination')
+  }
+  if (guestEndpoints.has(config.url)) return config
   const token = getAccessToken()
   if (token) {
     config.headers = config.headers || {}
@@ -49,14 +59,16 @@ let refreshPromise = null
 
 function refreshAccessToken() {
   if (!refreshPromise) {
+    const refresh = getRefreshToken()
     refreshPromise = axios
-      .post(ENDPOINTS.AUTH_TOKEN_REFRESH, { refresh: getRefreshToken() })
+      .post(ENDPOINTS.AUTH_TOKEN_REFRESH, { refresh }, { timeout: 15000 })
       .then((res) => {
+        if (getRefreshToken() !== refresh) throw new Error('Session changed')
         setTokens({ access: res.data.access, refresh: res.data.refresh })
         return res.data.access
       })
       .catch((err) => {
-        clearTokens()
+        if (getRefreshToken() === refresh && [400, 401, 403].includes(err.response?.status)) clearTokens()
         throw err
       })
       .finally(() => {
@@ -69,8 +81,6 @@ function refreshAccessToken() {
 // Requests to these endpoints should never trigger a refresh-and-retry —
 // a 401 there means the credentials themselves were wrong, not that the
 // access token expired.
-const NO_REFRESH_URLS = [ENDPOINTS.AUTH_LOGIN, ENDPOINTS.AUTH_TOKEN_REFRESH, ENDPOINTS.AUTH_VERIFY]
-
 apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
@@ -78,7 +88,7 @@ apiClient.interceptors.response.use(
     if (!response || response.status !== 401 || !config || config._retried) {
       throw error
     }
-    if (NO_REFRESH_URLS.some((url) => config.url?.startsWith(url))) {
+    if (guestEndpoints.has(config.url) || config.headers.Authorization !== `Bearer ${getAccessToken()}`) {
       throw error
     }
     if (!getRefreshToken()) {
@@ -230,9 +240,10 @@ function toFloorplanPayload({ name, roomType, layoutData, thumbnailUrl, isPublic
 }
 
 function sortToOrdering(sort) {
-  if (sort === 'oldest') return 'created_at'
-  if (sort === 'name') return 'name'
-  return '-created_at' // 'newest' and default
+  if (sort === 'oldest') return 'created_at,id'
+  if (sort === 'name') return 'name,id'
+  if (sort === 'edited') return '-updated_at,-id'
+  return '-created_at,-id'
 }
 
 function toRender(r) {
@@ -411,11 +422,20 @@ export async function fetchTemplateByRoomType(roomType) {
 // Floorplans (saved projects)
 // ---------------------------------------------------------------------------
 
-export async function fetchFloorplans({ roomType, search, sort } = {}) {
+export async function fetchFloorplans({ roomType, search, sort, visibility, page = 1, pageSize = 20, stats, signal } = {}) {
   const res = await apiClient.get(ENDPOINTS.FLOORPLANS, {
-    params: pruneUndefined({ category: roomType, search, ordering: sortToOrdering(sort), page_size: 100 })
+    signal,
+    params: pruneUndefined({
+      category: roomType, search, ordering: sortToOrdering(sort), page, page_size: pageSize,
+      summary: true, stats, is_public: visibility === 'all' || !visibility ? undefined : visibility === 'public'
+    })
   })
-  return unwrapList(res.data).map(toFloorplanSummary)
+  const projects = unwrapList(res.data).map(toFloorplanSummary)
+  return {
+    projects, total: res.data.count ?? projects.length,
+    shared: res.data.stats?.shared ?? projects.filter((p) => p.isPublic).length,
+    categories: res.data.stats?.categories ?? {}
+  }
 }
 
 export async function fetchFloorplanById(id) {
@@ -429,8 +449,12 @@ export async function createFloorplan(payload) {
 }
 
 export async function updateFloorplan(id, payload) {
-  const res = await apiClient.patch(ENDPOINTS.FLOORPLAN_BY_ID(id), toFloorplanPayload(payload))
-  return toFloorplanFull(unwrapData(res.data))
+  const data = toFloorplanPayload(payload)
+  const summary = Object.keys(data).every((key) => key === 'name' || key === 'is_public')
+  const res = await apiClient.patch(ENDPOINTS.FLOORPLAN_BY_ID(id), data, {
+    params: summary ? { summary: true } : undefined
+  })
+  return summary ? toFloorplanSummary(unwrapData(res.data)) : toFloorplanFull(unwrapData(res.data))
 }
 
 export async function deleteFloorplan(id) {
@@ -484,7 +508,8 @@ export function uploadImage(file, onProgress) {
 export async function uploadDataUrl(endpoint, dataUrl, filename = 'image.webp') {
   const res = await fetch(dataUrl)
   const blob = await res.blob()
-  const file = new File([blob], filename, { type: blob.type || 'image/webp' })
+  const name = blob.type === 'image/png' ? filename.replace(/\.webp$/i, '.png') : filename
+  const file = new File([blob], name, { type: blob.type || 'image/webp' })
   return uploadFile(endpoint || ENDPOINTS.UPLOAD_IMAGE, file)
 }
 
@@ -495,7 +520,7 @@ export async function uploadDataUrl(endpoint, dataUrl, filename = 'image.webp') 
 /** List renders for a project, optionally scoped to one room and/or angle. */
 export async function fetchRenders({ projectId, roomId, angle } = {}) {
   const res = await apiClient.get(ENDPOINTS.RENDERS, {
-    params: pruneUndefined({ project: projectId, room_id: roomId, angle, page_size: 50 })
+    params: pruneUndefined({ project: projectId, room_id: roomId, angle, page_size: 50, summary: true })
   })
   return unwrapList(res.data).map(toRender)
 }

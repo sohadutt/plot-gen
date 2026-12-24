@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { useGoogleLogin } from '@react-oauth/google'
 import { AuthLayout } from '../components/auth/AuthLayout'
 import { GoogleButton } from '../components/auth/GoogleButton'
 import { PasswordInput } from '../components/auth/PasswordInput'
@@ -10,7 +9,7 @@ import { Button } from '../components/ui/Button'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function SignupPage() {
-  const { signup, loginWithGoogle } = useAuth()
+  const { signup } = useAuth()
   const navigate = useNavigate()
 
   const [name, setName] = useState('')
@@ -18,7 +17,6 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [googleLoading, setGoogleLoading] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -38,31 +36,13 @@ export default function SignupPage() {
       toast.success('Account created — check your email for a verification code.')
       navigate('/verify-email', { replace: true, state: { email: confirmedEmail } })
     } catch (error) {
-      const message = error?.response?.data?.message || 'Could not create your account.'
+      const data = error?.response?.data
+      const message = data?.message || data?.non_field_errors?.[0] || data?.password?.[0] || data?.email?.[0] || 'Could not create your account.'
       toast.error(message)
     } finally {
       setSubmitting(false)
     }
   }
-
-  const handleGoogle = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      setGoogleLoading(true);
-      try {
-        await loginWithGoogle(tokenResponse.access_token);
-        toast.success("Account verified via Google Cloud.");
-        navigate('/', { replace: true }); // <-- Fixed undefined 'redirectTo'
-      } catch (error) {
-         console.error("Google Signup Error:", error);
-         toast.error("Cloud verification failed. Please retry.");
-      } finally {
-        setGoogleLoading(false);
-      }
-    },
-    onError: () => {
-      toast.error("Verification sequence aborted.");
-    }
-  });
 
   return (
     <AuthLayout
@@ -78,13 +58,7 @@ export default function SignupPage() {
       }
     >
       <div className="space-y-4">
-        <GoogleButton label="Sign up with Google" onClick={handleGoogle} loading={googleLoading} />
-
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-line" />
-          <span className="text-xs text-ink-muted">or</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
+        <GoogleButton />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

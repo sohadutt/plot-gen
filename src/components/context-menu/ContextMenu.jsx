@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Input } from '../ui/Input'
 import { Checkbox } from '../ui/Checkbox'
@@ -18,32 +18,22 @@ const GROUND_PLANE_COLORS = [
   { hex: '#f0f0f0', label: 'Snow' }
 ]
 
-export function ContextMenu({ selectedItem, onDelete, onResize, onResizeStart, onFixedChange, onColorChange }) {
+export function ContextMenu(props) {
+  if (!props.selectedItem) return null
+  const unit = Configuration.getStringValue(configDimUnit)
+  return <ItemControls key={`${props.selectedItem.uuid}:${unit}`} {...props} currentUnit={unit} />
+}
+
+function ItemControls({ selectedItem, currentUnit, onDelete, onResize, onResizeStart, onFixedChange, onColorChange }) {
   const isMobile = useIsMobile()
-  const [width, setWidth] = useState(0)
-  const [height, setHeight] = useState(0)
-  const [depth, setDepth] = useState(0)
-  const [fixed, setFixed] = useState(false)
-  const [color, setColor] = useState('#8ba888')
-  const [currentUnit, setCurrentUnit] = useState('inch')
+  const display = (cm) => Number(cmToDisplay(cm, currentUnit).toFixed(getDecimalPlaces(currentUnit)))
+  const [width, setWidth] = useState(() => display(selectedItem.getWidth()))
+  const [height, setHeight] = useState(() => display(selectedItem.getHeight()))
+  const [depth, setDepth] = useState(() => display(selectedItem.getDepth()))
+  const [fixed, setFixed] = useState(!!selectedItem.fixed)
+  const [color, setColor] = useState(selectedItem.metadata?.color || '#8ba888')
 
   const isGroundPlane = !!selectedItem?.metadata?.groundPlaneParams
-
-  useEffect(() => {
-    const unit = Configuration.getStringValue(configDimUnit)
-    setCurrentUnit(unit)
-
-    if (selectedItem) {
-      const decimals = getDecimalPlaces(unit)
-      setWidth(Number(cmToDisplay(selectedItem.getWidth(), unit).toFixed(decimals)))
-      setHeight(Number(cmToDisplay(selectedItem.getHeight(), unit).toFixed(decimals)))
-      setDepth(Number(cmToDisplay(selectedItem.getDepth(), unit).toFixed(decimals)))
-      setFixed(selectedItem.fixed || false)
-      setColor(selectedItem.metadata?.color || '#8ba888')
-    }
-  }, [selectedItem])
-
-  if (!selectedItem) return null
 
   const handleResize = (field, value) => {
     const newWidth = field === 'width' ? value : width

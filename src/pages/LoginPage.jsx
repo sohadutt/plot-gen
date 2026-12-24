@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowRight, LockKeyhole, Mail } from 'lucide-react'
 import { Link, useNavigate, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { AuthLayout } from '../components/auth/AuthLayout'
@@ -7,10 +8,9 @@ import { PasswordInput } from '../components/auth/PasswordInput'
 import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { useAuth } from '../contexts/AuthContext'
-import { useGoogleLogin } from '@react-oauth/google'
 
 export default function LoginPage() {
-  const { login, loginWithGoogle } = useAuth()
+  const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from || '/dashboard'
@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [googleLoading, setGoogleLoading] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -29,7 +28,7 @@ export default function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (error) {
       if (error?.response?.status === 403) {
-        toast.error('Please verify your email first — we sent you a code.')
+        toast.error('Verify your email first. Request a new code if needed.')
         navigate('/verify-email', { state: { email: email.trim() } })
         return
       }
@@ -40,29 +39,10 @@ export default function LoginPage() {
     }
   }
 
-  const handleGoogle = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      setGoogleLoading(true);
-      try {
-        await loginWithGoogle(tokenResponse.access_token);
-        toast.success("Cloud identity verified.");
-        navigate(redirectTo, { replace: true });
-      } catch (error) {
-         console.error("Google Login Error:", error);
-         toast.error("Google authentication failed.");
-      } finally {
-        setGoogleLoading(false);
-      }
-    },
-    onError: () => {
-      toast.error("Google Sign-In sequence aborted.");
-    }
-  });
-
   return (
     <AuthLayout
-      title="Sign in"
-      description="Welcome back — pick up where you left off."
+      title="Welcome back"
+      description="Sign in to continue to Floor Planner"
       footer={
         <>
           Don't have an account?{' '}
@@ -73,32 +53,33 @@ export default function LoginPage() {
       }
     >
       <div className="space-y-4">
-        <GoogleButton onClick={handleGoogle} loading={googleLoading} />
+        <GoogleButton redirectTo={redirectTo} />
 
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-line" />
-          <span className="text-xs text-ink-muted">or</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="mb-1 block text-xs font-medium text-ink-muted">Email</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required autoFocus />
+            <label htmlFor="email">Email address</label>
+            <div className="auth-field">
+              <Mail aria-hidden />
+              <Input id="email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+            </div>
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label className="block text-xs font-medium text-ink-muted">Password</label>
-              <Link to="/forgot-password" className="text-xs text-primary hover:underline">
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="password">Password</label>
+              <Link to="/forgot-password" className="text-[13px] text-primary hover:underline">
                 Forgot password?
               </Link>
             </div>
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
+            <div className="auth-field">
+              <LockKeyhole aria-hidden />
+              <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" required />
+            </div>
           </div>
 
           <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
             {submitting ? 'Signing in…' : 'Sign in'}
+            {!submitting && <ArrowRight aria-hidden />}
           </Button>
         </form>
       </div>

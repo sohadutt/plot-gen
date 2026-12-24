@@ -11,7 +11,7 @@ export function DialogOverlay({ className, ...props }) {
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        'fixed inset-0 z-[100] bg-black/50 data-[state=open]:animate-fade-in',
+        'fixed inset-0 z-[100] bg-slate-950/35 backdrop-blur-sm data-[state=open]:animate-fade-in',
         className
       )}
       {...props}
@@ -26,7 +26,7 @@ export function DialogContent({ className, children, showClose = true, ...props 
       <DialogPrimitive.Content
         className={cn(
           'fixed left-1/2 top-1/2 z-[101] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2',
-          'rounded-lg border border-border bg-card text-card-foreground p-6 shadow-pop',
+          'glass rounded-3xl text-card-foreground p-6',
           'data-[state=open]:animate-scale-in focus:outline-none',
           className
         )}

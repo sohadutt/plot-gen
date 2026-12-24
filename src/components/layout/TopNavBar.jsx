@@ -38,14 +38,14 @@ export function TopNavBar({
         {!hideChrome && (
           <div className="absolute left-2 right-2 top-2 flex items-center gap-2 pointer-events-auto">
             {activeTab === 'design' && (
-              <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface/90 px-2.5 py-1.5 shadow-sm backdrop-blur-sm">
+              <div className="glass flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5">
                 <span className={cn('text-xs font-medium', viewMode === '2d' ? 'text-ink' : 'text-ink-muted')}>2D</span>
                 <Switch checked={viewMode === '3d'} onCheckedChange={(checked) => onViewModeChange(checked ? '3d' : '2d')} />
                 <span className={cn('text-xs font-medium', viewMode === '3d' ? 'text-ink' : 'text-ink-muted')}>3D</span>
               </div>
             )}
 
-            <div className="ml-auto flex min-w-0 items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface/90 p-1 shadow-sm backdrop-blur-sm scrollbar-none">
+            <div className="glass ml-auto flex min-w-0 items-center gap-1 overflow-x-auto rounded-full p-1 scrollbar-none">
               {activeTab === 'design' && (
                 <>
                   <Button onClick={onUndo} variant="ghost" size="icon-sm" aria-label="Undo" title="Undo" disabled={!canUndo}>
@@ -78,7 +78,7 @@ export function TopNavBar({
         )}
 
         {!hideChrome && (
-          <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-[90] flex -translate-x-1/2 gap-1 rounded-full border border-line bg-surface/95 p-1 shadow-pop backdrop-blur-sm pointer-events-auto">
+          <div className="glass fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-[90] flex -translate-x-1/2 gap-1 rounded-full p-1 pointer-events-auto">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -96,7 +96,7 @@ export function TopNavBar({
 
         {hideChrome && (
           <div className="absolute left-1/2 top-2 z-[100] -translate-x-1/2 pointer-events-auto">
-            <div className="flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1.5 shadow-sm backdrop-blur-sm">
+            <div className="glass flex items-center gap-2 rounded-full px-3 py-1.5">
               <span className="text-xs font-medium text-ink">2D</span>
               <Switch checked={viewMode === '3d'} onCheckedChange={(checked) => onViewModeChange(checked ? '3d' : '2d')} />
               <span className="text-xs font-medium text-ink-muted">3D</span>
@@ -121,10 +121,10 @@ export function TopNavBar({
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                'rounded-md font-medium transition-colors',
+                'rounded-full font-medium transition-colors',
                 isMobile ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm',
                 activeTab === tab.id
-                  ? 'bg-surface text-ink shadow-sm border border-line'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-ink-muted hover:text-ink hover:bg-ink/5'
               )}
             >
@@ -138,7 +138,7 @@ export function TopNavBar({
         <div className="absolute left-1/2 top-1/2 z-[100] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
           <div
             className={cn(
-              'flex items-center rounded-full border border-line bg-surface/80 backdrop-blur-sm shadow-sm',
+              'glass flex items-center rounded-full',
               isMobile ? 'gap-2 px-3 py-1.5' : 'gap-2.5 px-4 py-2'
             )}
           >

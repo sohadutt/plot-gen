@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { ArrowLeft, Camera, CheckCircle2, Compass, FolderOpen, Loader2, Mail, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, Camera, CheckCircle2, FolderOpen, Loader2, Mail, ShieldCheck, UserRound } from 'lucide-react'
+import { Brand } from '../components/layout/Brand'
 import { fetchFloorplans } from '../api/functions'
+import { IMAGE_ACCEPT, validUpload } from '../lib/uploads'
 import { useAuth } from '../contexts/AuthContext'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
@@ -46,13 +48,11 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true
-    fetchFloorplans({ sort: 'newest' })
-      .then((plans) => {
+    fetchFloorplans({ sort: 'edited', pageSize: 1, stats: true })
+      .then(({ projects, total, shared }) => {
         if (!active) return
         setStats({
-          total: plans.length,
-          publicCount: plans.filter((plan) => plan.isPublic).length,
-          latest: plans[0] || null
+          total, publicCount: shared, latest: projects[0] || null
         })
       })
       .catch(() => {
@@ -70,11 +70,7 @@ export default function ProfilePage() {
 
   const handleAvatarChange = (event) => {
     const file = event.target.files?.[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error('Choose an image file.')
-      return
-    }
+    if (!validUpload(file)) return
     setAvatarFile(file)
     setAvatarPreview(URL.createObjectURL(file))
   }
@@ -95,14 +91,11 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="h-screen w-full overflow-y-auto bg-blueprint-grid">
-      <header className="border-b border-line bg-surface/85 backdrop-blur-sm">
+    <div className="studio-bg h-full w-full overflow-y-auto">
+      <header className="glass">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5">
           <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 rounded-md text-left text-ink">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Compass className="h-4.5 w-4.5" />
-            </div>
-            <span className="text-base font-semibold">Floor Planner</span>
+            <Brand />
           </button>
           <div className="flex items-center gap-2">
             <ThemeToggle variant="ghost" />
@@ -134,7 +127,7 @@ export default function ProfilePage() {
                 >
                   <Camera className="h-4 w-4" />
                 </button>
-                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handleAvatarChange} className="hidden" />
               </div>
 
               <div className="min-w-0">

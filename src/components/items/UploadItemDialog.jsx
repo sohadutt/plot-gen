@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { IMAGE_ACCEPT, validUpload } from '../../lib/uploads'
 import { toast } from 'sonner'
 import { Box, ImagePlus } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/Dialog'
@@ -27,6 +28,10 @@ export function UploadItemDialog({ open, onOpenChange, onUploaded }) {
   const [submitting, setSubmitting] = useState(false)
   const [progress, setProgress] = useState(0)
 
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+  }, [imagePreview])
+
   const reset = () => {
     setModelFile(null)
     setImageFile(null)
@@ -45,14 +50,14 @@ export function UploadItemDialog({ open, onOpenChange, onUploaded }) {
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!validUpload(file)) return
     setImageFile(file)
     setImagePreview(URL.createObjectURL(file))
   }
 
   const handleModelChange = (e) => {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!validUpload(file, true)) return
     setModelFile(file)
     if (!name) setName(file.name.replace(/\.[^/.]+$/, ''))
   }
@@ -127,7 +132,7 @@ export function UploadItemDialog({ open, onOpenChange, onUploaded }) {
             </div>
 
             <div>
-              <input ref={imageInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
+              <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handleImageChange} className="hidden" />
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}

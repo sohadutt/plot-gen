@@ -70,7 +70,8 @@ export default function PlannerPage() {
   const [roomsPanelOpen, setRoomsPanelOpen] = useState(false)
   const [hoveredRoomUuid, setHoveredRoomUuid] = useState(null)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
-  const [engineReady, setEngineReady] = useState(false)
+  const [engine, setEngine] = useState(null)
+  const [initialLocation] = useState(location)
   const [zoomPercent, setZoomPercent] = useState(null)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
@@ -157,26 +158,32 @@ export default function PlannerPage() {
     })
 
     ;(async () => {
-      const openId = location.state?.openFloorplanId
-      const newRoomType = location.state?.newRoomType
+      const openId = initialLocation.state?.openFloorplanId
+      const newRoomType = initialLocation.state?.newRoomType
 
       try {
         if (openId) {
           const full = await fetchFloorplanById(openId)
+          if (blueprint3dRef.current !== blueprint3d) return
           blueprint3d.model.loadSerialized(JSON.stringify(full.layoutData))
           setCurrentBlueprint({ id: full.id, name: full.name, roomType: full.roomType || DEFAULT_ROOM_TYPE })
         } else {
           const template = await fetchTemplateByRoomType(newRoomType || DEFAULT_ROOM_TYPE)
+          if (blueprint3dRef.current !== blueprint3d) return
           blueprint3d.model.loadSerialized(JSON.stringify(template.layoutData))
         }
       } catch (error) {
+        if (blueprint3dRef.current !== blueprint3d) return
+        if (openId) toast.error('Could not open this project. Showing the starter layout.')
         console.error('Falling back to bundled template:', error)
         blueprint3d.model.loadSerialized(JSON.stringify(DefaultFloorplan))
       } finally {
         // Clear the one-shot navigation hint so coming back here later (e.g. browser
         // back) doesn't repeat "open this floorplan" / "start this room type" again.
-        if (openId || newRoomType) navigate(location.pathname, { replace: true, state: null })
-        setEngineReady(true)
+        if (blueprint3dRef.current === blueprint3d) {
+          if (openId || newRoomType) navigate(initialLocation.pathname, { replace: true, state: null })
+          setEngine(blueprint3d)
+        }
       }
     })()
 
@@ -190,7 +197,7 @@ export default function PlannerPage() {
       blueprint3d.destroy()
       blueprint3dRef.current = null
     }
-  }, [])
+  }, [initialLocation, navigate])
 
   /* ---------------------------------------------------------------- *
    * Resize handling
@@ -566,7 +573,7 @@ export default function PlannerPage() {
             {viewMode === '3d' && (
               <>
                 <ControlsHelp viewMode="3d" />
-                <RoomLabels3D blueprint3d={blueprint3dRef.current} active={engineReady && viewMode === '3d'} />
+                <RoomLabels3D blueprint3d={engine} active={!!engine && viewMode === '3d'} />
                 {itemsLoading > 0 && (
                   <div id="loading-modal">
                     <div className="loading-content">
@@ -652,14 +659,14 @@ export default function PlannerPage() {
       <RoomsPanel
         isOpen={roomsPanelOpen}
         onClose={() => setRoomsPanelOpen(false)}
-        blueprint3d={blueprint3dRef.current}
+        blueprint3d={engine}
         hoveredRoomUuid={hoveredRoomUuid}
       />
 
       <ExportDialog
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}
-        blueprint3d={blueprint3dRef.current}
+        blueprint3d={engine}
         floorplanName={currentBlueprint?.name}
       />
 

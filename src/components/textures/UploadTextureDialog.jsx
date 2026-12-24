@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { IMAGE_ACCEPT, validUpload } from '../../lib/uploads'
 import { toast } from 'sonner'
 import { UploadCloud } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/Dialog'
@@ -16,6 +17,10 @@ export function UploadTextureDialog({ open, onOpenChange, type, onUploaded }) {
   const [scale, setScale] = useState(400)
   const [submitting, setSubmitting] = useState(false)
 
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
+
   const reset = () => {
     setFile(null)
     setPreview(null)
@@ -26,7 +31,7 @@ export function UploadTextureDialog({ open, onOpenChange, type, onUploaded }) {
 
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0]
-    if (!selected) return
+    if (!validUpload(selected)) return
     setFile(selected)
     setPreview(URL.createObjectURL(selected))
     if (!name) setName(selected.name.replace(/\.[^/.]+$/, ''))
@@ -75,7 +80,7 @@ export function UploadTextureDialog({ open, onOpenChange, type, onUploaded }) {
         </DialogHeader>
 
         <div className="space-y-4">
-          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+          <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handleFileChange} className="hidden" />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
