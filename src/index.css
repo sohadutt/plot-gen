@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@fontsource-variable/dm-sans/index.css';
+@import './studio.css';
 
 @source "./**/*.{js,jsx}";
 
@@ -12,28 +14,28 @@
    Select, Card, ...) is themed automatically, in both light and dark.
 ------------------------------------------------------------------ */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.875rem;
 
   /* shadcn/ui standard tokens */
-  --background: #f7f7f5;
-  --foreground: #1c1e22;
+  --background: #f5f8ff;
+  --foreground: #14233d;
   --card: #ffffff;
   --card-foreground: #1c1e22;
   --popover: #ffffff;
   --popover-foreground: #1c1e22;
-  --primary: #2c5aa0;
+  --primary: #1260df;
   --primary-foreground: #ffffff;
   --secondary: #eef1f4;
   --secondary-foreground: #1c1e22;
   --muted: #eef0f2;
-  --muted-foreground: #6b7280;
+  --muted-foreground: #56657c;
   --accent: #eaf0f9;
   --accent-foreground: #1c3a63;
   --destructive: #c1483b;
   --destructive-foreground: #ffffff;
-  --border: #e2e4e7;
-  --input: #e2e4e7;
-  --ring: #2c5aa0;
+  --border: #d8e1ef;
+  --input: #cbd8e9;
+  --ring: #1260df;
 
   /* project-specific extras, still theme-aware */
   --success: #2f7a4f;
@@ -45,24 +47,24 @@
 }
 
 .dark {
-  --background: #16181c;
+  --background: #0d1525;
   --foreground: #eef0f2;
-  --card: #1c1f24;
+  --card: #19253b;
   --card-foreground: #eef0f2;
   --popover: #1c1f24;
   --popover-foreground: #eef0f2;
-  --primary: #6b9bdb;
+  --primary: #98c1ff;
   --primary-foreground: #0f1b2e;
   --secondary: #262a31;
   --secondary-foreground: #eef0f2;
   --muted: #212429;
-  --muted-foreground: #9aa1ab;
+  --muted-foreground: #b0bfd6;
   --accent: #202a3a;
   --accent-foreground: #bcd6f5;
   --destructive: #e15b4d;
   --destructive-foreground: #1a0a08;
-  --border: #2b2f36;
-  --input: #2b2f36;
+  --border: #374961;
+  --input: #485e7a;
   --ring: #6b9bdb;
 
   --success: #4caf75;
@@ -74,7 +76,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   /* shadcn/ui standard color tokens */
@@ -111,7 +113,6 @@
   --color-line-strong: var(--line-strong);
   --color-accent-hover: var(--primary-hover);
   --color-accent-soft: var(--accent);
-  --color-accent-foreground: var(--primary-foreground);
   --color-danger: var(--destructive);
   --color-danger-hover: var(--destructive-hover);
   --color-danger-soft: var(--accent);

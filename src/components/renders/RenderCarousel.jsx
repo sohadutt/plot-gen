@@ -5,6 +5,7 @@ import { Button } from '../ui/Button'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/Select'
 import { Spinner } from '../ui/Feedback'
 import { cn } from '../../lib/utils'
+import { IMAGE_ACCEPT, validUpload } from '../../lib/uploads'
 import { fetchRenders, createRender, regenerateRender, deleteRender, uploadImage } from '../../api/functions'
 
 const ANGLE_OPTIONS = [
@@ -65,7 +66,7 @@ function getRoomBounds(room) {
 async function dataUrlToUploadedUrl(dataUrl) {
   const res = await fetch(dataUrl)
   const blob = await res.blob()
-  const file = new File([blob], 'render-source.webp', { type: blob.type || 'image/webp' })
+  const file = new File([blob], blob.type === 'image/png' ? 'render-source.png' : 'render-source.webp', { type: blob.type || 'image/webp' })
   const { url } = await uploadImage(file)
   return url
 }
@@ -191,7 +192,7 @@ export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot
    * kicks off regeneration from it — replaces the image in place rather
    * than creating a new carousel entry. */
   const handleReplaceImage = async (render, file) => {
-    if (!file) return
+    if (!validUpload(file)) return
     setReplacingId(render.id)
     const toastId = toast.loading('Uploading photo…')
     try {
@@ -311,9 +312,12 @@ export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot
                 <input
                   ref={sourceFileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   className="hidden"
-                  onChange={(e) => setSourceFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (validUpload(file)) setSourceFile(file)
+                  }}
                 />
                 {sourceFile ? (
                   <div className="flex items-center gap-2 rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink">
@@ -399,7 +403,7 @@ function RenderCard({ render, replacing, onRegenerate, onReplaceImage, onDelete,
       <input
         ref={replaceInputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]

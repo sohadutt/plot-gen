@@ -7,10 +7,7 @@ export function RoomLabels3D({ blueprint3d, active }) {
   const [labels, setLabels] = useState([])
 
   useEffect(() => {
-    if (!active || !blueprint3d) {
-      setLabels([])
-      return
-    }
+    if (!active || !blueprint3d) return
 
     const three = blueprint3d.three
     const floorplan = blueprint3d.model.floorplan
@@ -32,19 +29,28 @@ export function RoomLabels3D({ blueprint3d, active }) {
       setLabels(next)
     }
 
-    recompute()
-    three.controls.cameraMovedCallbacks.add(recompute)
-    floorplan.fireOnUpdatedRooms(recompute)
-    floorplan.roomNamesChangedCallbacks.add(recompute)
+    let frame
+    const schedule = () => {
+      if (frame != null) return
+      frame = requestAnimationFrame(() => {
+        frame = null
+        recompute()
+      })
+    }
+    schedule()
+    three.controls.cameraMovedCallbacks.add(schedule)
+    floorplan.fireOnUpdatedRooms(schedule)
+    floorplan.roomNamesChangedCallbacks.add(schedule)
 
     return () => {
-      three.controls.cameraMovedCallbacks.remove(recompute)
-      floorplan.removeOnUpdatedRooms(recompute)
-      floorplan.roomNamesChangedCallbacks.remove(recompute)
+      cancelAnimationFrame(frame)
+      three.controls.cameraMovedCallbacks.remove(schedule)
+      floorplan.removeOnUpdatedRooms(schedule)
+      floorplan.roomNamesChangedCallbacks.remove(schedule)
     }
   }, [active, blueprint3d])
 
-  if (!active) return null
+  if (!active || !blueprint3d) return null
 
   return (
     <>

@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@blueprint3d': path.resolve(__dirname, './src/blueprint3d'),
-      '@': path.resolve(__dirname, './src'),
+      '@blueprint3d': path.resolve(import.meta.dirname, './src/blueprint3d'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   server: {

@@ -18,27 +18,25 @@ function slugify(text) {
   )
 }
 
-export function ExportDialog({ open, onOpenChange, blueprint3d, floorplanName }) {
+export function ExportDialog(props) {
+  return props.open && props.blueprint3d ? <ExportPreview {...props} /> : null
+}
+
+function ExportPreview({ open, onOpenChange, blueprint3d, floorplanName }) {
   const [scope, setScope] = useState('flat') // 'flat' | a room uuid
-  const [rooms, setRooms] = useState([])
+  const rooms = blueprint3d.model.floorplan.getRooms()
   const [image, setImage] = useState('')
   const [data, setData] = useState(null)
-
-  useEffect(() => {
-    if (!open || !blueprint3d) return
-    setRooms(blueprint3d.model.floorplan.getRooms())
-    setScope('flat')
-  }, [open, blueprint3d])
 
   const selectedRoom = useMemo(() => rooms.find((r) => r.getUuid() === scope) || null, [rooms, scope])
 
   useEffect(() => {
-    if (!open || !blueprint3d) return
-
-    if (scope === 'flat') {
-      setImage(captureTopDownSnapshot(blueprint3d))
-      setData(buildFlatExportData(blueprint3d, floorplanName))
-    } else if (selectedRoom) {
+    const frame = requestAnimationFrame(() => {
+      if (!selectedRoom) {
+        setImage(captureTopDownSnapshot(blueprint3d))
+        setData(buildFlatExportData(blueprint3d, floorplanName))
+        return
+      }
       const center = selectedRoom.getCenter()
       setImage(
         captureTopDownSnapshot(blueprint3d, {
@@ -48,11 +46,9 @@ export function ExportDialog({ open, onOpenChange, blueprint3d, floorplanName })
         })
       )
       setData(buildRoomExportData(blueprint3d, selectedRoom))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, blueprint3d, scope, selectedRoom])
-
-  if (!blueprint3d) return null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [blueprint3d, floorplanName, selectedRoom])
 
   const baseName = slugify(data?.name || floorplanName || 'floorplan')
   const jsonText = data ? JSON.stringify(data, null, 2) : ''

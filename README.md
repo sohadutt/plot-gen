@@ -135,41 +135,21 @@ Routing is `react-router`, set up in `src/App.jsx`:
 | `/planner` | Signed-in only (`ProtectedRoute`) | `PlannerPage` — the floorplanner itself (everything described below) |
 | `/`, anything else | — | Redirects to `/dashboard` |
 
-**Session state** lives in `src/contexts/AuthContext.jsx` (`AuthProvider` /
-`useAuth()`), backed by `src/api/functions.js`'s `login` / `signup` /
-`logout` / `fetchCurrentUser` / `loginWithGoogle` / `forgotPassword` /
-`resetPassword` — the same axios + mock-backend pattern as everything else in
-the app (see [The API layer](#the-api-layer)). A session is just a token
-string in `localStorage` (`authToken`); `functions.js` attaches it to every
-request as `Authorization: Bearer <token>` via an axios request interceptor,
-so once a real backend exists, protecting the floorplan/item/texture
-endpoints per-user is just reading that header server-side — nothing in the
-frontend needs to change.
+**Session state** lives in `src/contexts/AuthProvider.jsx` and
+`src/contexts/AuthContext.js`. Set `VITE_API_BASE_URL` to the Django API
+root ending in `/api/plotgen`. The client stores access and rotating refresh
+tokens in localStorage, so scripts on this origin must be trusted. Password
+reset uses an emailed six-digit code and revokes prior sessions.
 
-**Google sign-in** (`GoogleButton.jsx`, wired to `loginWithGoogle()`) is
-currently a **mock**: it signs in a single demo "Google User" account via the
-mock backend, so the rest of the app (protected routes, dashboard) is
-buildable and testable end-to-end without real OAuth credentials. To wire up
-the real thing:
-1. Add a real client-side flow — e.g.
-   [`@react-oauth/google`](https://www.npmjs.com/package/@react-oauth/google)
-   or Google's own Identity Services script — to get an ID token in the
-   browser.
-2. Send that token to your backend's `/auth/google` endpoint (already called
-   from `loginWithGoogle()` in `functions.js`) instead of the current
-   no-argument mock call.
-3. Have the backend verify the token with Google, create/find the user, and
-   return `{ user, token }` in the same shape the mock does — see
-   `mock.onPost(ENDPOINTS.AUTH_GOOGLE)` in `mockAdapter.js` for that shape.
-4. Delete the mock handler once the real one's live.
+**Google sign-in** appears when `VITE_GOOGLE_CLIENT_ID` is set. Register
+the frontend origin with Google and configure Django's `GOOGLE_CLIENT_ID`
+with the same value. The Google button sends an ID credential for verification.
 
-**Forgot/reset password** is a standard two-step flow: `ForgotPasswordPage`
-posts an email and always shows a generic "check your email" success state
-(the mock backend intentionally responds `200` whether or not the email
-matched an account, and logs the reset link to the browser console instead
-of sending an email, so you can test the flow locally — search
-`mockAdapter.js` for `[mock] Password reset link`). `ResetPasswordPage` reads
-`?token=` from the URL and posts a new password.
+**Project browser:** deploy the matching Django API first for paginated
+sharing filters, accurate totals, permanent share-link revocation and
+single-angle renders. Use the Django backend for these flows; the legacy
+mock adapter has limited coverage. Run `npm test`, `npm run lint` and
+`npm run build` to check the frontend.
 
 **Route guards**: `ProtectedRoute.jsx` shows a spinner while the initial
 session check (`AuthContext`'s mount effect) is in flight, then redirects to

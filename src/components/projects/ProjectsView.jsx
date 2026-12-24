@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
 import { Search, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
-import { fetchFloorplans, fetchFloorplanById, deleteFloorplan, updateFloorplan } from '../../api/functions'
+import { fetchFloorplanById } from '../../api/functions'
+import { useFloorplans } from '../../hooks/useFloorplans'
+import { Button } from '../ui/Button'
 import { ROOM_TYPES } from '../../lib/constants'
 import { Input } from '../ui/Input'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/Select'
@@ -12,39 +13,16 @@ import { ProjectCard } from './ProjectCard'
 const ROOM_FILTERS = [{ value: 'all', label: 'All' }, ...ROOM_TYPES]
 
 const SORT_OPTIONS = [
+  { value: 'edited', label: 'Recently edited' },
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'name', label: 'Name (A–Z)' }
 ]
 
 export function ProjectsView({ onOpenFloorplan }) {
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [roomType, setRoomType] = useState('all')
-  const [sort, setSort] = useState('newest')
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const data = await fetchFloorplans({
-        roomType: roomType === 'all' ? undefined : roomType,
-        search: search || undefined,
-        sort
-      })
-      setProjects(data)
-    } catch (error) {
-      console.error('Failed to load floorplans:', error)
-      toast.error('Could not load your saved floorplans.')
-    } finally {
-      setLoading(false)
-    }
-  }, [roomType, search, sort])
-
-  useEffect(() => {
-    const timeout = setTimeout(load, search ? 250 : 0)
-    return () => clearTimeout(timeout)
-  }, [load, search])
+  const { projects, loading, failed, reload, query, filter, total, pages, actions } = useFloorplans()
+  const { search, sort, roomType, visibility, page } = query
+  const filtered = search || roomType !== 'all' || visibility !== 'all'
 
   const handleOpen = async (project) => {
     const toastId = toast.loading(`Opening “${project.name}”…`)
@@ -58,53 +36,6 @@ export function ProjectsView({ onOpenFloorplan }) {
     }
   }
 
-  const handleDelete = async (id) => {
-    const previous = projects
-    setProjects((prev) => prev.filter((p) => p.id !== id))
-    try {
-      await deleteFloorplan(id)
-      toast.success('Floorplan deleted.')
-    } catch (error) {
-      console.error('Failed to delete floorplan:', error)
-      toast.error('Could not delete floorplan.')
-      setProjects(previous)
-    }
-  }
-
-  const handleTogglePublic = async (project, isPublic) => {
-    const previous = projects
-    setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, isPublic } : p)))
-    try {
-      const updated = await updateFloorplan(project.id, {
-        name: project.name,
-        roomType: project.roomType,
-        isPublic
-      })
-      setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, ...updated } : p)))
-      toast.success(isPublic ? 'Floorplan is now public.' : 'Floorplan is now private.')
-    } catch (error) {
-      console.error('Failed to update sharing:', error)
-      toast.error('Could not update sharing.')
-      setProjects(previous)
-    }
-  }
-
-  const handleRename = async (project, name) => {
-    const previous = projects
-    setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, name } : p)))
-    try {
-      const updated = await updateFloorplan(project.id, { name })
-      setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, ...updated } : p)))
-      toast.success('Project renamed.')
-      return updated
-    } catch (error) {
-      console.error('Failed to rename project:', error)
-      toast.error('Could not rename project.')
-      setProjects(previous)
-      throw error
-    }
-  }
-
   return (
     <div className="h-full overflow-y-auto bg-blueprint-grid pt-20">
       <div className="mx-auto w-full max-w-5xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] sm:px-5 sm:pb-10">
@@ -113,10 +44,18 @@ export function ProjectsView({ onOpenFloorplan }) {
         <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search floorplans…" className="bg-surface pl-9" />
+            <Input type="search" aria-label="Search floorplans" value={search} onChange={(e) => filter({ search: e.target.value })} placeholder="Search floorplans…" className="bg-surface pl-9" />
           </div>
-          <Select value={sort} onValueChange={setSort}>
-            <SelectTrigger className="sm:w-44">
+          <Select value={visibility} onValueChange={(visibility) => filter({ visibility })}>
+            <SelectTrigger aria-label="Sharing status" className="sm:w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All floorplans</SelectItem>
+              <SelectItem value="public">Public</SelectItem>
+              <SelectItem value="private">Private</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sort} onValueChange={(sort) => filter({ sort })}>
+            <SelectTrigger aria-label="Sort floorplans" className="sm:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -133,7 +72,8 @@ export function ProjectsView({ onOpenFloorplan }) {
           {ROOM_FILTERS.map((r) => (
             <button
               key={r.value}
-              onClick={() => setRoomType(r.value)}
+              onClick={() => filter({ roomType: r.value })}
+              aria-pressed={roomType === r.value}
               className={cn(
                 'shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
                 roomType === r.value ? 'bg-primary text-primary-foreground' : 'bg-surface text-ink-muted border border-line hover:text-ink'
@@ -144,20 +84,33 @@ export function ProjectsView({ onOpenFloorplan }) {
           ))}
         </div>
 
+        <div className="mb-4 flex items-center justify-between text-sm text-ink-muted">
+          <span role="status">{loading ? 'Loading…' : failed ? 'Unavailable' : `${total} floorplan${total === 1 ? '' : 's'}`}</span>
+          {filtered && <Button size="sm" variant="ghost" onClick={() => filter({ search: '', visibility: 'all', roomType: 'all' })}>Clear filters</Button>}
+        </div>
         {loading ? (
           <GridSkeleton count={8} className="grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" />
+        ) : failed ? (
+          <EmptyState icon={FolderOpen} title="Could not load floorplans" action={<Button onClick={reload}>Retry</Button>} />
         ) : projects.length === 0 ? (
           <EmptyState
             icon={FolderOpen}
-            title="No floorplans yet"
-            description="Design something in the Design tab, then hit Save to see it here."
+            title={filtered ? 'No matching floorplans' : 'No floorplans yet'}
+            description={filtered ? 'Try a different name or clear the filters.' : 'Save a design to see it here.'}
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} onOpen={handleOpen} onDelete={handleDelete} onTogglePublic={handleTogglePublic} onRename={handleRename} />
+              <ProjectCard key={project.id} project={project} onOpen={handleOpen} {...actions} />
             ))}
           </div>
+        )}
+        {!loading && pages > 1 && (
+          <nav aria-label="Floorplan pages" className="mt-6 flex items-center justify-center gap-4 text-sm text-ink">
+            <Button variant="outline" disabled={page === 1} onClick={() => filter({ page: page - 1 })}>Previous</Button>
+            <span>Page {page} of {pages}</span>
+            <Button variant="outline" disabled={page === pages} onClick={() => filter({ page: page + 1 })}>Next</Button>
+          </nav>
         )}
       </div>
     </div>

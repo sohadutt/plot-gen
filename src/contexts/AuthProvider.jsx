@@ -1,12 +1,11 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
+import { AuthContext } from './AuthContext'
 import * as authApi from '../api/functions'
 import { getAccessToken, clearTokens } from '../api/functions'
 
-const AuthContext = createContext(null)
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(getAccessToken()))
   // Set right after signup() so the UI can route to the "enter your code"
   // screen — cleared once verifyOtp() succeeds (or the flow is abandoned).
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState(null)
@@ -17,15 +16,17 @@ export function AuthProvider({ children }) {
   // rather than throwing, since apiClient will attempt a silent refresh
   // first anyway.
   useEffect(() => {
-    if (!getAccessToken()) {
-      setLoading(false)
-      return
-    }
+    const token = getAccessToken()
+    if (!token) return
+    let active = true
     authApi
       .fetchCurrentUser()
-      .then(setUser)
-      .catch(() => clearTokens())
-      .finally(() => setLoading(false))
+      .then((user) => { if (active) setUser(user) })
+      .catch((error) => {
+        if (active && token === getAccessToken() && error.response?.status === 401) clearTokens()
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [])
 
   const login = useCallback(async (email, password) => {
@@ -104,8 +105,3 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within an <AuthProvider>')
-  return ctx
-}

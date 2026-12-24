@@ -47,7 +47,8 @@ export default function ResetPasswordPage() {
       await resetPassword(email, otp.trim(), password)
       setDone(true)
     } catch (error) {
-      const message = error?.response?.data?.message || 'That code is incorrect or has expired.'
+      const data = error?.response?.data
+      const message = data?.message || data?.non_field_errors?.[0] || data?.password?.[0] || 'That code is incorrect or has expired.'
       toast.error(typeof message === 'string' ? message : 'That code is incorrect or has expired.')
     } finally {
       setSubmitting(false)

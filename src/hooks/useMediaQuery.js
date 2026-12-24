@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 
 /** Subscribes to a CSS media query and returns whether it currently matches. */
 export function useMediaQuery(query) {
-  const [matches, setMatches] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
-  )
-
-  useEffect(() => {
+  const store = useMemo(() => {
+    if (typeof window === 'undefined') return {}
     const media = window.matchMedia(query)
-    setMatches(media.matches)
-
-    const listener = (event) => setMatches(event.matches)
-    media.addEventListener('change', listener)
-    return () => media.removeEventListener('change', listener)
+    return {
+      subscribe(listener) {
+        media.addEventListener('change', listener)
+        return () => media.removeEventListener('change', listener)
+      },
+      snapshot: () => media.matches
+    }
   }, [query])
-
-  return matches
+  return useSyncExternalStore(store.subscribe, store.snapshot, () => false)
 }
 
 export function useIsMobile() {

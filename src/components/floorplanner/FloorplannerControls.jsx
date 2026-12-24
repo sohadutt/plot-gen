@@ -19,7 +19,7 @@ export function FloorplannerControls({ mode, onModeChange, onDone, onZoomIn, onZ
       <div className={cn('flex gap-2', isMobile ? 'flex-col items-start' : 'items-center justify-between')}>
         <div
           className={cn(
-            'flex rounded-lg border border-line bg-surface/90 backdrop-blur-sm p-1 pointer-events-auto shadow-sm',
+            'glass flex rounded-full p-1 pointer-events-auto',
             isMobile ? 'max-w-full gap-0.5 overflow-x-auto scrollbar-none' : 'gap-1'
           )}
         >
@@ -30,7 +30,7 @@ export function FloorplannerControls({ mode, onModeChange, onDone, onZoomIn, onZ
               aria-pressed={mode === id}
               title={label}
               className={cn(
-                'flex items-center gap-1.5 rounded-md font-medium transition-colors',
+                'flex items-center gap-1.5 rounded-full font-medium transition-colors',
                 isMobile ? 'h-9 w-9 justify-center' : 'h-8 px-3 text-xs',
                 mode === id ? 'bg-primary text-primary-foreground' : 'text-ink-muted hover:bg-ink/5 hover:text-ink'
               )}
@@ -42,7 +42,7 @@ export function FloorplannerControls({ mode, onModeChange, onDone, onZoomIn, onZ
         </div>
 
         <div className="flex items-center gap-2 pointer-events-auto">
-          <div className="flex overflow-hidden rounded-lg border border-line bg-surface/90 p-1 shadow-sm backdrop-blur-sm">
+          <div className="glass flex overflow-hidden rounded-full p-1">
             <Button onClick={onZoomOut} variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out">
               <ZoomOut className="h-4 w-4" />
             </Button>

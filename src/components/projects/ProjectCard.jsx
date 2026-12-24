@@ -11,6 +11,7 @@ import { Button } from '../ui/Button'
 export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRename }) {
   const [confirming, setConfirming] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [copied, setCopied] = useState(false)
   const [renameOpen, setRenameOpen] = useState(false)
   const [draftName, setDraftName] = useState(project.name)
@@ -52,8 +53,7 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
 
     setRenaming(true)
     try {
-      await onRename?.(project, nextName)
-      setRenameOpen(false)
+      if (await onRename?.(project, nextName)) setRenameOpen(false)
     } finally {
       setRenaming(false)
     }
@@ -69,12 +69,12 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
       <button onClick={() => onOpen(project)} className="flex flex-col text-left">
         <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-lg bg-paper">
           {project.thumbnailUrl ? (
-            <img src={project.thumbnailUrl} alt={project.name} className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={project.thumbnailUrl} alt="" className="h-full w-full object-cover" />
           ) : (
             <Home className="h-8 w-8 text-line-strong" strokeWidth={1.5} />
           )}
         </div>
-        <div className="p-3 sm:p-3">
+        <div className="w-full p-3">
           <p className="truncate text-sm font-medium text-ink">{project.name}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted">
             <span>{roomLabel}</span>
@@ -90,7 +90,7 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
         </div>
       </button>
 
-      <div className="absolute right-2 top-2 flex items-center gap-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100" style={shareOpen || confirming || renameOpen ? { opacity: 1 } : undefined}>
+      <div className="absolute right-2 top-2 flex items-center gap-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" style={shareOpen || confirming || renameOpen ? { opacity: 1 } : undefined}>
         {onRename && (
           <button
             onClick={(e) => {
@@ -128,12 +128,20 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
             >
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-sm font-medium text-ink">Public link</span>
-                <Switch checked={!!project.isPublic} onCheckedChange={(checked) => onTogglePublic?.(project, checked)} />
+                <Switch aria-label="Public link" disabled={sharing} checked={!!project.isPublic} onCheckedChange={async (checked) => {
+                  setSharing(true)
+                  setCopied(false)
+                  try {
+                    await onTogglePublic?.(project, checked)
+                  } finally {
+                    setSharing(false)
+                  }
+                }} />
               </div>
 
               {project.isPublic ? (
                 <>
-                  <p className="mb-2 text-xs text-ink-muted">Anyone with this link can view (not edit) this floorplan.</p>
+                  <p className="mb-2 text-xs text-ink-muted">Anyone with this link can view the floorplan and completed renders. Turning sharing off permanently revokes this link.</p>
                   {waitingForShareUrl ? (
                     <div className="rounded-md border border-line bg-paper px-2 py-2 text-xs text-ink-muted">
                       Creating public link...
@@ -158,7 +166,7 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
                   )}
                 </>
               ) : (
-                <p className="text-xs text-ink-muted">Turn this on to get a link anyone can use to view this floorplan.</p>
+                <p className="text-xs text-ink-muted">Create a public link to this floorplan and its completed renders.</p>
               )}
             </div>
           )}
@@ -195,7 +203,7 @@ export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRenam
           <form onSubmit={handleRename}>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-muted">Name</span>
-              <Input value={draftName} onChange={(event) => setDraftName(event.target.value)} autoFocus />
+              <Input maxLength={100} value={draftName} onChange={(event) => setDraftName(event.target.value)} autoFocus />
             </label>
 
             <DialogFooter>

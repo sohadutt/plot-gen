@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
-import { ArrowRight, Clock3, Compass, FolderOpen, Home, LayoutGrid, Plus, Share2, UserRound } from 'lucide-react'
-import { fetchFloorplans, deleteFloorplan, updateFloorplan } from '../api/functions'
+import { ArrowRight, Bath, BedDouble, Clock3, CookingPot, FolderOpen, Home, LayoutGrid, Plus, Share2, Sofa, UserRound } from 'lucide-react'
+import { Brand } from '../components/layout/Brand'
+import { useFloorplans } from '../hooks/useFloorplans'
 import { ROOM_TYPES } from '../lib/constants'
 import { useAuth } from '../contexts/AuthContext'
 import { Button } from '../components/ui/Button'
@@ -13,82 +13,18 @@ import { AccountMenu } from '../components/layout/AccountMenu'
 import { ProjectCard } from '../components/projects/ProjectCard'
 import { NewFloorplanDialog } from '../components/dialogs/NewFloorplanDialog'
 
+const roomIcons = { bedroom: BedDouble, 'living-room': Sofa, kitchen: CookingPot, bathroom: Bath }
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
-  const [floorplans, setFloorplans] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { projects: floorplans, total, shared, categories, loading, failed, reload, actions } =
+    useFloorplans({ pageSize: 8, stats: true })
   const [newDialogOpen, setNewDialogOpen] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    fetchFloorplans({ sort: 'newest' })
-      .then((data) => {
-        if (active) setFloorplans(data)
-      })
-      .catch((error) => {
-        console.error('Failed to load floorplans:', error)
-        if (active) toast.error('Could not load your floorplans.')
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
 
   const handleOpen = (project) => {
     navigate('/planner', { state: { openFloorplanId: project.id } })
-  }
-
-  const handleDelete = async (id) => {
-    const previous = floorplans
-    setFloorplans((prev) => prev.filter((p) => p.id !== id))
-    try {
-      await deleteFloorplan(id)
-      toast.success('Floorplan deleted.')
-    } catch (error) {
-      console.error('Failed to delete floorplan:', error)
-      toast.error('Could not delete floorplan.')
-      setFloorplans(previous)
-    }
-  }
-
-  const handleTogglePublic = async (project, isPublic) => {
-    const previous = floorplans
-    setFloorplans((prev) => prev.map((p) => (p.id === project.id ? { ...p, isPublic } : p)))
-    try {
-      const updated = await updateFloorplan(project.id, {
-        name: project.name,
-        roomType: project.roomType,
-        isPublic
-      })
-      setFloorplans((prev) => prev.map((p) => (p.id === project.id ? { ...p, ...updated } : p)))
-      toast.success(isPublic ? 'Floorplan is now public.' : 'Floorplan is now private.')
-    } catch (error) {
-      console.error('Failed to update sharing:', error)
-      toast.error('Could not update sharing.')
-      setFloorplans(previous)
-    }
-  }
-
-  const handleRename = async (project, name) => {
-    const previous = floorplans
-    setFloorplans((prev) => prev.map((p) => (p.id === project.id ? { ...p, name } : p)))
-    try {
-      const updated = await updateFloorplan(project.id, { name })
-      setFloorplans((prev) => prev.map((p) => (p.id === project.id ? { ...p, ...updated } : p)))
-      toast.success('Project renamed.')
-      return updated
-    } catch (error) {
-      console.error('Failed to rename project:', error)
-      toast.error('Could not rename project.')
-      setFloorplans(previous)
-      throw error
-    }
   }
 
   const handleConfirmNew = (roomType) => {
@@ -96,7 +32,6 @@ export default function DashboardPage() {
   }
 
   const firstName = user?.name?.split(' ')[0]
-  const sharedCount = floorplans.filter((f) => f.isPublic).length
   const latestProject = floorplans[0]
   const initials = user?.name
     ?.split(/\s+/)
@@ -106,19 +41,14 @@ export default function DashboardPage() {
     .join('') || '?'
   const byRoomType = ROOM_TYPES.map((rt) => ({
     ...rt,
-    count: floorplans.filter((f) => f.roomType === rt.value).length
-  })).filter((rt) => rt.count > 0)
+    count: categories[rt.value] || 0
+  })).filter((rt) => rt.count > 0).sort((a, b) => b.count - a.count)
 
   return (
-    <div className="h-screen w-full overflow-y-auto bg-blueprint-grid">
-      <header className="border-b border-line bg-surface/80 backdrop-blur-sm">
+    <div className="studio-bg h-full w-full overflow-y-auto">
+      <header className="glass">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Compass className="h-4.5 w-4.5" />
-            </div>
-            <span className="text-base font-semibold text-ink">Floor Planner</span>
-          </div>
+          <Brand />
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => navigate('/profile')} className="hidden sm:inline-flex">
               <UserRound className="h-4 w-4" />
@@ -132,14 +62,13 @@ export default function DashboardPage() {
 
       <main className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-5 sm:py-8">
         <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-lg border border-line bg-surface p-4 shadow-sm sm:p-5">
+          <div className="glass min-w-0 rounded-3xl p-5 sm:p-7">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Home</p>
-                <h1 className="text-2xl font-semibold text-ink">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</h1>
-                <p className="mt-2 max-w-xl text-sm text-ink-muted">Open a recent project, start a room type, or manage saved floorplans from one place.</p>
+                <h1 className="text-3xl font-semibold tracking-tight wrap-anywhere">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</h1>
+                <p className="mt-2 text-sm text-ink-muted">Start a floorplan or pick up where you left off.</p>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => navigate('/planner', { state: { initialTab: 'projects' } })} className="w-full sm:w-auto">
                   <FolderOpen className="h-4 w-4" />
                   Browse all
@@ -165,7 +94,7 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <aside className="rounded-lg border border-line bg-surface p-5 shadow-sm">
+          <aside className="glass flex flex-col justify-center rounded-3xl p-6">
             <div className="flex items-center gap-3">
               <Avatar className="h-12 w-12">
                 {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name} />}
@@ -183,14 +112,14 @@ export default function DashboardPage() {
           </aside>
         </section>
 
-        {!loading && (
+        {!loading && !failed && (
           <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
               <div className="flex items-center gap-2 text-ink-muted">
                 <LayoutGrid className="h-4 w-4" />
                 <span className="text-xs font-medium">Projects</span>
               </div>
-              <p className="mt-1.5 text-2xl font-semibold text-ink">{floorplans.length}</p>
+              <p className="mt-1.5 text-2xl font-semibold text-ink">{total}</p>
             </div>
             <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
               <div className="flex items-center gap-2 text-ink-muted">
@@ -204,7 +133,7 @@ export default function DashboardPage() {
                 <Share2 className="h-4 w-4" />
                 <span className="text-xs font-medium">Shared</span>
               </div>
-              <p className="mt-1.5 text-2xl font-semibold text-ink">{sharedCount}</p>
+              <p className="mt-1.5 text-2xl font-semibold text-ink">{shared}</p>
             </div>
             <div className="rounded-lg border border-line bg-surface p-4 shadow-sm">
               <div className="flex items-center gap-2 text-ink-muted">
@@ -218,26 +147,32 @@ export default function DashboardPage() {
 
         <section className="mb-7 sm:mb-8">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Quick start</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Quick start</h2>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-            {ROOM_TYPES.slice(0, 4).map((roomType) => (
+            {ROOM_TYPES.slice(0, 4).map((roomType) => {
+              const Icon = roomIcons[roomType.value] || Home
+              return (
               <button
                 key={roomType.value}
                 onClick={() => handleConfirmNew(roomType.value)}
-                className="flex min-h-14 items-center justify-between rounded-lg border border-line bg-surface p-3 text-left shadow-sm transition-colors hover:bg-secondary sm:p-4"
+                className="glass flex items-center gap-2 rounded-2xl p-3 text-left transition-transform hover:-translate-y-1 sm:gap-3 sm:p-4"
               >
-                <span className="text-sm font-medium text-ink">{roomType.label}</span>
+                <Icon className="size-5 shrink-0 text-primary" />
+                <span className="mr-auto text-sm font-medium text-ink">{roomType.label}</span>
                 <Plus className="h-4 w-4 text-ink-muted" />
               </button>
-            ))}
+              )
+            })}
           </div>
         </section>
 
-        <h2 className="mb-4 text-sm font-semibold text-ink-muted uppercase tracking-wide">Recent floorplans</h2>
+        <h2 className="mb-4 text-xl font-semibold tracking-tight">Recent floorplans</h2>
 
         {loading ? (
           <GridSkeleton count={8} />
+        ) : failed ? (
+          <EmptyState icon={FolderOpen} title="Could not load floorplans" action={<Button onClick={reload}>Retry</Button>} />
         ) : floorplans.length === 0 ? (
           <EmptyState
             icon={FolderOpen}
@@ -252,8 +187,8 @@ export default function DashboardPage() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {floorplans.slice(0, 8).map((project) => (
-              <ProjectCard key={project.id} project={project} onOpen={handleOpen} onDelete={handleDelete} onTogglePublic={handleTogglePublic} onRename={handleRename} />
+            {floorplans.map((project) => (
+              <ProjectCard key={project.id} project={project} onOpen={handleOpen} {...actions} />
             ))}
           </div>
         )}

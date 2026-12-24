@@ -1,5 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
-import { AuthProvider } from './contexts/AuthContext'
+import { AuthProvider } from './contexts/AuthProvider'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { GuestRoute } from './components/auth/GuestRoute'
 import { GoogleOAuthProvider } from '@react-oauth/google'
@@ -11,10 +12,10 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import ProfilePage from './pages/ProfilePage'
-import PlannerPage from './pages/PlannerPage'
-import PublicViewerPage from './pages/PublicViewerPage'
+const PlannerPage = lazy(() => import('./pages/PlannerPage'))
+const PublicViewerPage = lazy(() => import('./pages/PublicViewerPage'))
 
-export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 function GoogleProviderWrapper({ children }) {
   if (!GOOGLE_CLIENT_ID) {
@@ -34,6 +35,7 @@ export default function App() {
     <BrowserRouter>
       <GoogleProviderWrapper>
         <AuthProvider>
+          <Suspense fallback={<div role="status" className="grid h-screen place-items-center bg-paper text-ink">Loading workspace…</div>}>
           <Routes>
             <Route
               path="/login"
@@ -99,6 +101,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </GoogleProviderWrapper>
     </BrowserRouter>

@@ -185,7 +185,11 @@ mock.onGet(ENDPOINTS.FLOORPLANS).reply((config) => {
   })
 
   // List view omits the heavy layoutData payload, same shape a real API would return.
-  return [200, rows.map(({ layoutData, ...summary }) => summary)]
+  return [200, rows.map((row) => {
+    const summary = { ...row }
+    delete summary.layoutData
+    return summary
+  })]
 })
 
 mock.onPost(ENDPOINTS.FLOORPLANS).reply((config) => {
@@ -278,7 +282,8 @@ mock.onPost(ENDPOINTS.UPLOAD_IMAGE).reply(handleUpload)
 
 function publicUser(user) {
   if (!user) return null
-  const { password, ...rest } = user
+  const rest = { ...user }
+  delete rest.password
   return rest
 }
 
