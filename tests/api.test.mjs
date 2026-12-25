@@ -46,6 +46,27 @@ test('page and private filter preserve total and aggregate counts', async () => 
   assert.equal(result.projects[0].isPublic, false)
 })
 
+test('a copy includes the saved scene but never inherits sharing or identity', async () => {
+  const scene = { floorplan: { walls: [] }, items: [{ name: 'Chair' }] }
+  client.onGet(ENDPOINTS.FLOORPLAN_BY_ID(7)).reply(200, {
+    id: 7, name: 'Original', category: 'office', scene_data: scene,
+    thumbnail_url: '/preview.webp', is_public: true, share_token: 'old-link'
+  })
+  client.onPost(ENDPOINTS.FLOORPLANS).reply(201, { id: 8, name: 'Alternative' })
+  const copy = await api.duplicateFloorplan(7, 'Alternative')
+  assert.equal(copy.id, 8)
+  assert.deepEqual(JSON.parse(client.history.post[0].data), {
+    name: 'Alternative', category: 'office', scene_data: scene,
+    thumbnail_url: '/preview.webp', is_public: false
+  })
+})
+
+test('a missing scene cannot create an empty copy', async () => {
+  client.onGet(ENDPOINTS.FLOORPLAN_BY_ID(7)).reply(200, { id: 7 })
+  await assert.rejects(api.duplicateFloorplan(7, 'Alternative'), /Missing saved layout/)
+  assert.equal(client.history.post.length, 0)
+})
+
 test('rejects external destinations before attaching credentials', async () => {
   await assert.rejects(api.apiClient.get('https://example.org/'), /Unexpected API destination/)
   assert.equal(client.history.length, 0)

@@ -1,83 +1,35 @@
-import { Move, Pencil, Eraser, Check, Scissors, Ruler, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
+import { Move, Pencil, Eraser, Scissors, Ruler, Plus, Minus, Maximize2 } from 'lucide-react'
 import { Button } from '../ui/Button'
-import { cn } from '../../lib/utils'
-import { useIsMobile } from '../../hooks/useMediaQuery'
 
 const MODES = [
   { id: 'move', label: 'Move', icon: Move },
-  { id: 'draw', label: 'Draw walls', icon: Pencil },
-  { id: 'cut', label: 'Cut wall', icon: Scissors },
-  { id: 'measure', label: 'Measure', icon: Ruler },
-  { id: 'delete', label: 'Erase', icon: Eraser }
+  { id: 'draw', label: 'Draw walls', icon: Pencil, hint: 'Click to place points. Enter a length for precision. Esc to finish.' },
+  { id: 'cut', label: 'Cut', icon: Scissors, hint: 'Click a wall to split it, or enter a distance.' },
+  { id: 'measure', label: 'Measure', icon: Ruler, hint: 'Click two points to measure. Esc to finish.' },
+  { id: 'delete', label: 'Erase', icon: Eraser, hint: 'Click a wall or corner to remove it.' }
 ]
 
-export function FloorplannerControls({ mode, onModeChange, onDone, onZoomIn, onZoomOut, onFitView }) {
-  const isMobile = useIsMobile()
-
+export function FloorplannerControls({ mode, onModeChange, onZoomIn, onZoomOut, onFitView, percent }) {
+  const hint = MODES.find((tool) => tool.id === mode)?.hint
   return (
-    <div className={cn('absolute left-0 top-0 z-[60] w-full pointer-events-none', isMobile ? 'p-3' : 'p-5')}>
-      <div className={cn('flex gap-2', isMobile ? 'flex-col items-start' : 'items-center justify-between')}>
-        <div
-          className={cn(
-            'glass flex rounded-full p-1 pointer-events-auto',
-            isMobile ? 'max-w-full gap-0.5 overflow-x-auto scrollbar-none' : 'gap-1'
-          )}
-        >
-          {MODES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => onModeChange(id)}
-              aria-pressed={mode === id}
-              title={label}
-              className={cn(
-                'flex items-center gap-1.5 rounded-full font-medium transition-colors',
-                isMobile ? 'h-9 w-9 justify-center' : 'h-8 px-3 text-xs',
-                mode === id ? 'bg-primary text-primary-foreground' : 'text-ink-muted hover:bg-ink/5 hover:text-ink'
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {!isMobile && label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <div className="glass flex overflow-hidden rounded-full p-1">
-            <Button onClick={onZoomOut} variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out">
-              <ZoomOut className="h-4 w-4" />
-            </Button>
-            <Button onClick={onFitView} variant="ghost" size="icon-sm" aria-label="Fit to screen" title="Fit to screen">
-              <Maximize2 className="h-4 w-4" />
-            </Button>
-            <Button onClick={onZoomIn} variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in">
-              <ZoomIn className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <Button onClick={onDone} variant="primary" size="sm" className="shadow-sm">
-            <Check className="h-4 w-4" />
-            Done
+    <>
+      <div role="group" aria-label="Drawing tools" className="glass planner-dock z-40">
+        {MODES.map(({ id, label, icon: Icon }) => (
+          <Button key={id} onClick={() => onModeChange(id)} aria-pressed={mode === id}
+            aria-label={label} title={label} className="h-10 px-3 lg:px-4"
+            variant={mode === id ? (id === 'delete' ? 'danger' : 'primary') : 'ghost'}>
+            <Icon />
+            <span className="hidden lg:inline">{label}</span>
           </Button>
-        </div>
+        ))}
+        {hint && <span className="pointer-events-none absolute bottom-full mb-3 hidden whitespace-nowrap rounded-full bg-slate-900/85 px-4 py-2 text-xs text-white sm:block">{hint}</span>}
       </div>
-
-      {mode === 'draw' && (
-        <div className={cn('mt-2 inline-flex pointer-events-none rounded-md bg-ink/80 px-2.5 py-1.5 text-xs text-white', isMobile && 'hidden')}>
-          Click to place points - snaps to corners, edges & 15° angles - type a number + Enter for an exact length - Esc to finish
-        </div>
-      )}
-
-      {mode === 'cut' && (
-        <div className={cn('mt-2 inline-flex pointer-events-none rounded-md bg-ink/80 px-2.5 py-1.5 text-xs text-white', isMobile && 'hidden')}>
-          Hover a wall, click to cut - type a number + Enter to cut at an exact length
-        </div>
-      )}
-
-      {mode === 'measure' && (
-        <div className={cn('mt-2 inline-flex pointer-events-none rounded-md bg-ink/80 px-2.5 py-1.5 text-xs text-white', isMobile && 'hidden')}>
-          Click a point, move the mouse to measure - click again to measure from there - Esc to stop
-        </div>
-      )}
-    </div>
+      <div role="group" aria-label="Zoom" className="glass viewport-corner left-3 flex items-center rounded-full p-1 md:left-5">
+        <Button onClick={onZoomOut} variant="ghost" size="icon" aria-label="Zoom out"><Minus /></Button>
+        <span className="min-w-11 text-center text-xs font-medium tabular-nums">{percent}%</span>
+        <Button onClick={onZoomIn} variant="ghost" size="icon" aria-label="Zoom in"><Plus /></Button>
+        <Button onClick={onFitView} variant="ghost" size="icon" aria-label="Fit to screen" title="Fit to screen"><Maximize2 /></Button>
+      </div>
+    </>
   )
 }

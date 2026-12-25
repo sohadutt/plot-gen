@@ -7,6 +7,7 @@ import { Dimensioning } from '../core/dimensioning'
 import { Utils } from '../core/utils'
 import type { Floorplanner } from './floorplanner'
 import type { Item } from '../items/item'
+import { drawItemOutline } from './item_outline'
 
 /** */
 export const floorplannerModes = {
@@ -20,21 +21,21 @@ export const floorplannerModes = {
 // grid parameters
 const gridSpacing = 20 // pixels
 const gridWidth = 1
-const gridColor = '#f1f1f1'
+const gridColor = '#e1e9f3'
 
 // room config
-const roomColor = '#f9f9f9'
+const roomColor = '#ffffff'
 
-// item config (2D top-down footprints, drawn only when viewerData is authored)
+// Stroke width for catalog icons
 const itemStrokeWidth = 1.5
 
 // wall config
 const wallWidth = 5
 const wallWidthHover = 7
-const wallColor = '#dddddd'
-const wallColorHover = '#008cba'
-const edgeColor = '#888888'
-const edgeColorHover = '#008cba'
+const wallColor = '#526580'
+const wallColorHover = '#1260df'
+const edgeColor = '#354860'
+const edgeColorHover = '#1260df'
 const edgeWidth = 1
 
 const deleteColor = '#ff0000'
@@ -66,6 +67,16 @@ export class FloorplannerView {
 
   /** Resize handler reference for cleanup */
   private resizeHandler: () => void
+  private itemFrame = 0
+
+  // Model loads are asynchronous; removal events fire before the scene updates.
+  private itemsChanged = () => {
+    if (this.itemFrame || !this.canvasElement.clientWidth) return
+    this.itemFrame = requestAnimationFrame(() => {
+      this.itemFrame = 0
+      this.draw()
+    })
+  }
 
   /** */
   constructor(
@@ -81,11 +92,18 @@ export class FloorplannerView {
       this.handleWindowResize()
     }
     window.addEventListener('resize', this.resizeHandler)
+    const scene = viewmodel.getModel().scene
+    scene.itemLoadedCallbacks.add(this.itemsChanged)
+    scene.itemRemovedCallbacks.add(this.itemsChanged)
     this.handleWindowResize()
   }
 
   /** Cleanup method to remove event listeners */
   public destroy() {
+    cancelAnimationFrame(this.itemFrame)
+    const scene = this.viewmodel.getModel().scene
+    scene.itemLoadedCallbacks.remove(this.itemsChanged)
+    scene.itemRemovedCallbacks.remove(this.itemsChanged)
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler)
     }
@@ -113,16 +131,13 @@ export class FloorplannerView {
 
   /** */
   public draw() {
+    if (!this.canvasElement.width || !this.canvasElement.height) return
     this.context.clearRect(0, 0, this.canvasElement.width, this.canvasElement.height)
 
     this.drawGrid()
 
     this.floorplan.getRooms().forEach((room) => {
       this.drawRoom(room)
-    })
-
-    this.floorplan.getRooms().forEach((room) => {
-      this.drawRoomLabel(room)
     })
 
     this.floorplan.getWalls().forEach((wall) => {
@@ -133,12 +148,10 @@ export class FloorplannerView {
       this.drawCorner(corner)
     })
 
-    this.viewmodel
-      .getModel()
-      .scene.getItems()
-      .forEach((item) => {
-        this.drawItem(item)
-      })
+    const items = this.viewmodel.getModel().scene.getItems().slice()
+    items.sort((a, b) => (a.position.y + a.halfSize.y) - (b.position.y + b.halfSize.y))
+    items.forEach((item) => this.drawItem(item))
+    this.floorplan.getRooms().forEach((room) => this.drawRoomLabel(room))
 
     if (this.viewmodel.mode == floorplannerModes.DRAW) {
       this.drawTarget(this.viewmodel.targetX, this.viewmodel.targetY, this.viewmodel.lastNode)
@@ -321,14 +334,9 @@ export class FloorplannerView {
     )
   }
 
-  /**
-   * Draws a placed item's top-down footprint. Uses its authored
-   * viewerData path icon when the catalog entry has one, otherwise falls
-   * back to a plain rectangle sized to the item's current (possibly
-   * resized) width/depth — so every item shows up in 2D immediately, with
-   * or without hand-authored icon data.
-   */
+  /** Prefer catalog symbols, otherwise project the model onto the floor. */
   private drawItem(item: Item) {
+    if (item.metadata.booleanCutterParams) return
     const x = this.viewmodel.convertX(item.position.x)
     const y = this.viewmodel.convertY(item.position.z)
     // A length (not a point) in cm -> pixels, consistent with convertX/Y's
@@ -336,10 +344,7 @@ export class FloorplannerView {
     // helper on Floorplanner, so it's derived from two converted points).
     const pixelsPerCm = this.viewmodel.convertX(1) - this.viewmodel.convertX(0)
 
-    // Three.js rotation.y and canvas rotation turn out to have the same
-    // sign here because convertX/convertY apply no axis flip between
-    // plan-space (x, z) and canvas (x, y) — see Item.getCorners(), which
-    // this mirrors for consistency with how the 3D scene lays items out.
+    // In the XZ plane a positive Three.js yaw turns +X toward -Z.
     const rotation = -item.rotation.y
 
     this.context.save()
@@ -347,10 +352,11 @@ export class FloorplannerView {
     this.context.rotate(rotation)
 
     const viewerData = item.metadata.viewerData
-    if (viewerData?.paths?.length && viewerData.viewBox.width > 0 && viewerData.viewBox.height > 0) {
+    if (viewerData?.paths?.length && viewerData.viewBox?.width > 0 && viewerData.viewBox.height > 0) {
       this.drawItemPaths(item, viewerData, pixelsPerCm)
+    } else {
+      drawItemOutline(this.context, item.geometry, item.getWidth() * pixelsPerCm, item.getDepth() * pixelsPerCm)
     }
-    // No authored icon -> draw nothing, rather than a generic placeholder shape.
 
     this.context.restore()
   }

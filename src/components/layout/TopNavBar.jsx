@@ -1,198 +1,101 @@
-import { Settings, FilePlus, Loader2, LayoutList, ImageDown, Undo2, Redo2 } from 'lucide-react'
+import {
+  ArrowLeft, Box, ChevronDown, FilePlus, FolderOpen, ImageDown, LayoutList, Loader2,
+  Maximize2, Moon, Plus, Redo2, Scan, Settings, Sun, Undo2
+} from 'lucide-react'
+import { useTheme } from '../../contexts/ThemeContext'
 import { Button } from '../ui/Button'
-import { Switch } from '../ui/Switch'
-import { ThemeToggle } from '../ui/ThemeToggle'
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator
+} from '../ui/DropdownMenu'
 import { AccountMenu } from './AccountMenu'
-import { cn } from '../../lib/utils'
-import { useIsMobile } from '../../hooks/useMediaQuery'
-
-const TABS = [
-  { id: 'design', label: 'Design' },
-  { id: 'items', label: 'Add items' },
-  { id: 'projects', label: 'Projects' }
-]
 
 export function TopNavBar({
-  activeTab,
-  onTabChange,
-  viewMode,
-  onViewModeChange,
-  onSettingsClick,
-  onRoomsClick,
-  onExportClick,
-  onUndo,
-  onRedo,
-  canUndo,
-  canRedo,
-  onSave,
-  onNew,
-  saving,
-  projectName
+  activeTab, onTabChange, viewMode, onViewModeChange, onSettingsClick, onRoomsClick,
+  onExportClick, onUndo, onRedo, canUndo, canRedo, onSave, onNew, saving, projectName, onCenter
 }) {
-  const isMobile = useIsMobile()
-  const hideChrome = activeTab === 'design' && viewMode === '2d'
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const projects = activeTab === 'projects'
+  const title = projectName || 'Untitled floorplan'
+  if (activeTab === 'items') return null
 
-  if (isMobile) {
-    return (
-      <div className="relative h-14 pointer-events-none">
-        {!hideChrome && (
-          <div className="absolute left-2 right-2 top-2 flex items-center gap-2 pointer-events-auto">
-            {activeTab === 'design' && (
-              <div className="glass flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5">
-                <span className={cn('text-xs font-medium', viewMode === '2d' ? 'text-ink' : 'text-ink-muted')}>2D</span>
-                <Switch checked={viewMode === '3d'} onCheckedChange={(checked) => onViewModeChange(checked ? '3d' : '2d')} />
-                <span className={cn('text-xs font-medium', viewMode === '3d' ? 'text-ink' : 'text-ink-muted')}>3D</span>
-              </div>
-            )}
-
-            <div className="glass ml-auto flex min-w-0 items-center gap-1 overflow-x-auto rounded-full p-1 scrollbar-none">
-              {activeTab === 'design' && (
+  return (
+    <>
+      <header className="glass pointer-events-auto mx-2 mt-2 grid grid-cols-[1fr_auto_1fr] items-center rounded-3xl p-1.5 sm:mx-4 sm:mt-4 sm:px-3 sm:py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button aria-label="Floorplan menu" className="flex min-w-0 items-center gap-1 rounded-full px-1.5 py-1 hover:bg-accent sm:gap-2">
+                <img alt="" src="/mark.svg" className="size-7" />
+                <span className="hidden max-w-44 truncate text-sm font-semibold md:block">{title}</span>
+                <ChevronDown className="size-4 shrink-0 text-ink-muted" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56 rounded-2xl p-2 [&_[role=menuitem]]:py-2.5 [&_svg]:size-4">
+              <DropdownMenuLabel className="truncate">{title}</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={onNew}><FilePlus />New floorplan</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onTabChange(projects ? 'design' : 'projects')}>
+                <FolderOpen />{projects ? 'Back to design' : 'My floorplans'}
+              </DropdownMenuItem>
+              {!projects && (
                 <>
-                  <Button onClick={onUndo} variant="ghost" size="icon-sm" aria-label="Undo" title="Undo" disabled={!canUndo}>
-                    <Undo2 className="h-4 w-4" />
-                  </Button>
-                  <Button onClick={onRedo} variant="ghost" size="icon-sm" aria-label="Redo" title="Redo" disabled={!canRedo}>
-                    <Redo2 className="h-4 w-4" />
-                  </Button>
-                  <Button onClick={onRoomsClick} variant="ghost" size="icon-sm" aria-label="Rooms" title="Rooms">
-                    <LayoutList className="h-4 w-4" />
-                  </Button>
-                  <Button onClick={onExportClick} variant="ghost" size="icon-sm" aria-label="Export image" title="Export image">
-                    <ImageDown className="h-4 w-4" />
-                  </Button>
+                  <DropdownMenuItem onSelect={onExportClick}><ImageDown />Export image</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onRoomsClick}><LayoutList />Rooms</DropdownMenuItem>
                 </>
               )}
-              <Button onClick={onNew} variant="ghost" size="icon-sm" aria-label="New floorplan" title="New floorplan">
-                <FilePlus className="h-4 w-4" />
-              </Button>
-              <Button onClick={onSave} variant="primary" size="sm" disabled={saving} className="h-8 px-3">
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
-              </Button>
-              <Button onClick={onSettingsClick} variant="ghost" size="icon-sm" aria-label="Settings" title="Settings">
-                <Settings className="h-4 w-4" />
-              </Button>
-              <ThemeToggle size="icon-sm" variant="ghost" />
-              <AccountMenu compact />
-            </div>
-          </div>
-        )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onSettingsClick}><Settings />Settings</DropdownMenuItem>
+              <DropdownMenuItem onSelect={toggleTheme}>
+                {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+                {resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {!projects && (
+            <Button className="hidden lg:inline-flex" variant="ghost" onClick={() => onTabChange('projects')}>
+              <FolderOpen />Projects
+            </Button>
+          )}
+        </div>
 
-        {!hideChrome && (
-          <div className="glass fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-1/2 z-[90] flex -translate-x-1/2 gap-1 rounded-full p-1 pointer-events-auto">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => onTabChange(tab.id)}
-                className={cn(
-                  'min-w-20 rounded-full px-3 py-2 text-xs font-medium transition-colors',
-                  activeTab === tab.id ? 'bg-primary text-primary-foreground shadow-sm' : 'text-ink-muted hover:bg-paper hover:text-ink'
-                )}
-              >
-                {tab.label}
+        {projects ? (
+          <Button variant="ghost" onClick={() => onTabChange('design')}><ArrowLeft />Design</Button>
+        ) : (
+          <div role="group" aria-label="View" className="flex rounded-full bg-ink/5 p-1">
+            {['2d', '3d'].map((mode) => (
+              <button key={mode} aria-pressed={viewMode === mode}
+                onClick={() => viewMode !== mode && onViewModeChange(mode)}
+                className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-ink-muted transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-sm sm:px-5">
+                {mode === '2d' ? <Scan className="hidden size-4 sm:block" /> : <Box className="hidden size-4 sm:block" />}
+                {mode.toUpperCase()}
               </button>
             ))}
           </div>
         )}
 
-        {hideChrome && (
-          <div className="absolute left-1/2 top-2 z-[100] -translate-x-1/2 pointer-events-auto">
-            <div className="glass flex items-center gap-2 rounded-full px-3 py-1.5">
-              <span className="text-xs font-medium text-ink">2D</span>
-              <Switch checked={viewMode === '3d'} onCheckedChange={(checked) => onViewModeChange(checked ? '3d' : '2d')} />
-              <span className="text-xs font-medium text-ink-muted">3D</span>
-            </div>
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  return (
-    <div className={cn('relative pointer-events-none', isMobile ? 'h-12' : 'h-14')}>
-      {!hideChrome && (
-        <div
-          className={cn(
-            'absolute top-0 flex items-center gap-1 pointer-events-auto',
-            isMobile ? 'left-2 h-12' : 'left-4 h-14 gap-1.5'
-          )}
-        >
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => onTabChange(tab.id)}
-              className={cn(
-                'rounded-full font-medium transition-colors',
-                isMobile ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm',
-                activeTab === tab.id
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-ink-muted hover:text-ink hover:bg-ink/5'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'design' && (
-        <div className="absolute left-1/2 top-1/2 z-[100] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
-          <div
-            className={cn(
-              'glass flex items-center rounded-full',
-              isMobile ? 'gap-2 px-3 py-1.5' : 'gap-2.5 px-4 py-2'
-            )}
-          >
-            <span className={cn('font-medium', isMobile ? 'text-xs' : 'text-sm', viewMode === '2d' ? 'text-ink' : 'text-ink-muted')}>
-              2D
-            </span>
-            <Switch checked={viewMode === '3d'} onCheckedChange={(checked) => onViewModeChange(checked ? '3d' : '2d')} />
-            <span className={cn('font-medium', isMobile ? 'text-xs' : 'text-sm', viewMode === '3d' ? 'text-ink' : 'text-ink-muted')}>
-              3D
-            </span>
-          </div>
-        </div>
-      )}
-
-      {!hideChrome && (
-        <div
-          className={cn(
-            'absolute top-0 flex items-center pointer-events-auto',
-            isMobile ? 'right-2 h-12 gap-1' : 'right-4 h-14 gap-2'
-          )}
-        >
-          {projectName && !isMobile && (
-            <span className="mr-1 max-w-[160px] truncate text-xs text-ink-muted">{projectName}</span>
-          )}
-          {activeTab === 'design' && (
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
+          {!projects && (
             <>
-              <Button onClick={onUndo} variant="outline" size={isMobile ? 'icon-sm' : 'icon'} aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo}>
-                <Undo2 className="h-4 w-4" />
-              </Button>
-              <Button onClick={onRedo} variant="outline" size={isMobile ? 'icon-sm' : 'icon'} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo}>
-                <Redo2 className="h-4 w-4" />
-              </Button>
-              <Button onClick={onRoomsClick} variant="outline" size={isMobile ? 'icon-sm' : 'icon'} aria-label="Rooms" title="Rooms">
-                <LayoutList className="h-4 w-4" />
-              </Button>
-              <Button onClick={onExportClick} variant="outline" size={isMobile ? 'icon-sm' : 'icon'} aria-label="Export image" title="Export image">
-                <ImageDown className="h-4 w-4" />
-              </Button>
+              <div className="flex rounded-full max-sm:absolute max-sm:top-[4.5rem] max-sm:left-1 max-sm:bg-surface/90 max-sm:p-1 max-sm:shadow-sm">
+                <Button onClick={onUndo} variant="ghost" size="icon" aria-label="Undo" title="Undo" disabled={!canUndo}><Undo2 /></Button>
+                <Button onClick={onRedo} variant="ghost" size="icon" aria-label="Redo" title="Redo" disabled={!canRedo}><Redo2 /></Button>
+              </div>
+              <Button onClick={onExportClick} className="hidden md:inline-flex" variant="ghost" size="icon" aria-label="Export image" title="Export image"><ImageDown /></Button>
             </>
           )}
-          <Button onClick={onNew} variant="outline" size={isMobile ? 'icon-sm' : 'sm'}>
-            <FilePlus className="h-4 w-4" />
-            {!isMobile && 'New'}
+          <Button variant="primary" className="px-3 sm:px-5" onClick={projects ? onNew : onSave} disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" aria-label="Saving" /> : projects ? 'New' : 'Save'}
           </Button>
-          <Button onClick={onSave} variant="primary" size={isMobile ? 'sm' : 'sm'} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
-          </Button>
-          <Button onClick={onSettingsClick} variant="outline" size={isMobile ? 'icon-sm' : 'icon'} aria-label="Settings">
-            <Settings className="h-4 w-4" />
-          </Button>
-          <ThemeToggle size={isMobile ? 'icon-sm' : 'icon'} />
-          <AccountMenu compact={isMobile} />
+          <AccountMenu compact />
+        </div>
+      </header>
+      {!projects && viewMode === '3d' && (
+        <div className="glass planner-dock" role="group" aria-label="Design tools">
+          <Button variant="primary" onClick={() => onTabChange('items')}><Plus />Add items</Button>
+          <Button variant="ghost" onClick={onRoomsClick}><LayoutList />Rooms</Button>
+          <Button variant="ghost" size="icon" aria-label="Reset camera" title="Reset camera" onClick={onCenter}><Maximize2 /></Button>
         </div>
       )}
-    </div>
+    </>
   )
 }

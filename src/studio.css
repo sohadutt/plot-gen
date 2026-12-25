@@ -1,3 +1,28 @@
+.planner-dock {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 999px;
+}
+
+.planner-dock button { height: 40px; }
+.planner-dock button svg { width: 18px; height: 18px; }
+.viewport-corner {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 25px);
+  z-index: 35;
+}
+@media (max-width: 767px) {
+  .viewport-corner { bottom: calc(env(safe-area-inset-bottom) + 86px); }
+}
+
 .studio-bg {
   background:
     radial-gradient(ellipse at 5% 95%, #63caff44, transparent 55%),

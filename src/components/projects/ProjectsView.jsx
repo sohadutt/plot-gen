@@ -19,7 +19,7 @@ const SORT_OPTIONS = [
   { value: 'name', label: 'Name (A–Z)' }
 ]
 
-export function ProjectsView({ onOpenFloorplan }) {
+export function ProjectsView({ onOpenFloorplan, onRenamed, onDeleted }) {
   const { projects, loading, failed, reload, query, filter, total, pages, actions } = useFloorplans()
   const { search, sort, roomType, visibility, page } = query
   const filtered = search || roomType !== 'all' || visibility !== 'all'
@@ -37,7 +37,7 @@ export function ProjectsView({ onOpenFloorplan }) {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-blueprint-grid pt-20">
+    <div className="studio-bg h-full overflow-y-auto pt-24">
       <div className="mx-auto w-full max-w-5xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] sm:px-5 sm:pb-10">
         <h1 className="mb-4 text-xl font-semibold text-ink">My floorplans</h1>
 
@@ -101,7 +101,22 @@ export function ProjectsView({ onOpenFloorplan }) {
         ) : (
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} onOpen={handleOpen} {...actions} />
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onOpen={handleOpen}
+                {...actions}
+                onRename={async (plan, name) => {
+                  const renamed = await actions.onRename(plan, name)
+                  if (renamed) onRenamed(plan.id, name)
+                  return renamed
+                }}
+                onDelete={async (id) => {
+                  const deleted = await actions.onDelete(id)
+                  if (deleted) onDeleted(id)
+                  return deleted
+                }}
+              />
             ))}
           </div>
         )}

@@ -60,13 +60,11 @@ export function RoomLabels3D({ blueprint3d, active }) {
           <button
             key={l.uuid}
             onClick={() => blueprint3d.three.focusOnRoom(l.room)}
-            className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 select-none rounded-md px-2 py-1 text-center transition-transform hover:scale-105"
+            className="glass pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 select-none rounded-2xl px-3 py-1.5 text-center transition-transform hover:scale-105"
             style={{ left: l.x, top: l.y }}
           >
-            <div className={cn('text-sm font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]', l.name ? 'text-white' : 'text-white/70 italic')}>
-              {l.name || 'Unnamed room'}
-            </div>
-            <div className="text-[11px] text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">{l.area}</div>
+            {l.name && <div className="text-sm font-semibold">{l.name}</div>}
+            <div className={cn('text-xs font-medium', l.name && 'text-ink-muted')}>{l.area}</div>
           </button>
         ))}
     </>

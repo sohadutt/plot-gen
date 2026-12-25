@@ -10,7 +10,7 @@ function renderApp() {
     <StrictMode>
       <ThemeProvider>
         <App />
-        <Toaster position="bottom-center" richColors closeButton />
+        <Toaster position="bottom-center" offset={94} mobileOffset={{ bottom: 96, left: 16, right: 16 }} richColors closeButton />
       </ThemeProvider>
     </StrictMode>
   )

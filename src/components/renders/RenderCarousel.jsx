@@ -71,9 +71,8 @@ async function dataUrlToUploadedUrl(dataUrl) {
   return url
 }
 
-export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot }) {
-  const [hovered, setHovered] = useState(false)
-  const [pinned, setPinned] = useState(false)
+export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot, visible = true }) {
+  const [expanded, setExpanded] = useState(false)
   const [renders, setRenders] = useState([])
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -88,7 +87,6 @@ export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot
   const sourceFileInputRef = useRef(null)
 
   const projectId = project?.id
-  const expanded = hovered || pinned
 
   const loadRenders = useCallback(async () => {
     if (!projectId) return
@@ -217,22 +215,20 @@ export function RenderCarousel({ blueprint3dRef, project, captureTopDownSnapshot
     }
   }
 
-  if (!projectId) return null
+  if (!projectId || !visible) return null
 
   return (
     <>
       <div
         className={cn(
-          'pointer-events-auto fixed bottom-20 right-4 z-30 overflow-hidden rounded-xl border border-line bg-surface/95 shadow-panel backdrop-blur-sm transition-all duration-300 ease-out',
-          expanded ? 'flex w-[30vw] min-w-[360px] max-w-[560px] flex-col' : 'w-fit'
+          'glass pointer-events-auto fixed left-3 z-40 overflow-hidden md:left-5',
+          expanded ? 'bottom-24 flex w-[min(400px,calc(100vw-24px))] flex-col rounded-3xl' : 'viewport-corner w-fit rounded-full'
         )}
         style={expanded ? { maxHeight: '70vh' } : undefined}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
       >
-        {/* Collapsed strip — always visible, click to pin open on touch devices */}
         <button
-          onClick={() => setPinned((p) => !p)}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((p) => !p)}
           className="flex w-full shrink-0 items-center gap-2 px-3 py-2 text-left text-sm font-medium text-ink hover:bg-paper"
         >
           <Sparkles className="h-6 w-4 shrink-0 text-primary" />

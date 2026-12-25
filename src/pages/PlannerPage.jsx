@@ -21,7 +21,6 @@ import { cn } from '../lib/utils'
 import { TopNavBar } from '../components/layout/TopNavBar'
 import { FloorplannerControls } from '../components/floorplanner/FloorplannerControls'
 import { ControlsHelp } from '../components/floorplanner/ControlsHelp'
-import { ZoomIndicator } from '../components/floorplanner/ZoomIndicator'
 import { DrawingLengthTooltip } from '../components/floorplanner/DrawingLengthTooltip'
 import { CutLengthTooltip } from '../components/floorplanner/CutLengthTooltip'
 import { MeasureTooltip } from '../components/floorplanner/MeasureTooltip'
@@ -66,6 +65,7 @@ export default function PlannerPage() {
   const [saving, setSaving] = useState(false)
 
   const [currentBlueprint, setCurrentBlueprint] = useState(null)
+  const [draftRoomType, setDraftRoomType] = useState(location.state?.newRoomType || DEFAULT_ROOM_TYPE)
 
   const [roomsPanelOpen, setRoomsPanelOpen] = useState(false)
   const [hoveredRoomUuid, setHoveredRoomUuid] = useState(null)
@@ -90,6 +90,7 @@ export default function PlannerPage() {
       threeElement: '#viewer',
       textureDir: '/models/textures/',
       widget: false,
+      spin: false,
       enableWheelZoom: true
     })
     blueprint3dRef.current = blueprint3d
@@ -121,6 +122,9 @@ export default function PlannerPage() {
     })
 
     blueprint3d.floorplanner?.zoomChangedCallbacks.add((percent) => setZoomPercent(percent))
+    blueprint3d.floorplanner?.addModeResetCallback((mode) => {
+      if (mode === floorplannerModes.MOVE) setFloorplannerMode('move')
+    })
 
     blueprint3d.model.undoStateChangedCallbacks.add(() => {
       setCanUndo(blueprint3d.model.canUndo())
@@ -228,7 +232,9 @@ export default function PlannerPage() {
    * ---------------------------------------------------------------- */
   const handleViewChange = useCallback((mode) => {
     if (!blueprint3dRef.current) return
-    blueprint3dRef.current.three.setViewMode(mode)
+    blueprint3dRef.current.three.setViewMode(mode, false)
+    blueprint3dRef.current.three.getController().setSelectedObject(null)
+    setTextureType(null)
     setViewMode(mode)
 
     setTimeout(() => {
@@ -236,8 +242,8 @@ export default function PlannerPage() {
       if (mode === '2d') {
         blueprint3dRef.current.floorplanner?.reset()
       } else {
-        blueprint3dRef.current.model.floorplan.update()
         blueprint3dRef.current.three.updateWindowSize()
+        blueprint3dRef.current.model.floorplan.update()
       }
     }, 50)
   }, [])
@@ -253,11 +259,6 @@ export default function PlannerPage() {
       delete: floorplannerModes.DELETE
     }
     blueprint3dRef.current.floorplanner?.setMode(modeMap[mode])
-  }, [])
-
-  const handleFloorplannerDone = useCallback(() => {
-    setViewMode('3d')
-    blueprint3dRef.current?.model.floorplan.update()
   }, [])
 
   const handleTabChange = useCallback(
@@ -416,7 +417,7 @@ export default function PlannerPage() {
   const handleRedo = useCallback(() => blueprint3dRef.current?.model.redo(), [])
   const handleZoomIn = useCallback(() => blueprint3dRef.current?.floorplanner?.zoomBy(1.25), [])
   const handleZoomOut = useCallback(() => blueprint3dRef.current?.floorplanner?.zoomBy(0.8), [])
-  const handleFitView = useCallback(() => blueprint3dRef.current?.floorplanner?.fitToView(isMobile ? 76 : 56), [isMobile])
+  const handleFitView = useCallback(() => blueprint3dRef.current?.floorplanner?.fitToView(), [])
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -463,10 +464,11 @@ export default function PlannerPage() {
       console.error('Failed to load template, using bundled default:', error)
       blueprint3dRef.current.model.loadSerialized(JSON.stringify(DefaultFloorplan))
     }
+    setDraftRoomType(roomType)
     setCurrentBlueprint(null)
     setActiveTab('design')
-    setViewMode('3d')
-  }, [])
+    handleViewChange('3d')
+  }, [handleViewChange])
 
   const handleSave = useCallback(async () => {
     if (!currentBlueprint) {
@@ -483,8 +485,6 @@ export default function PlannerPage() {
       const { url: thumbnailUrl } = await uploadDataUrl(ENDPOINTS.UPLOAD_IMAGE, thumbnailDataUrl, 'thumbnail.webp')
 
       await updateFloorplan(currentBlueprint.id, {
-        name: currentBlueprint.name,
-        roomType: currentBlueprint.roomType,
         layoutData,
         thumbnailUrl
       })
@@ -526,8 +526,8 @@ export default function PlannerPage() {
     blueprint3dRef.current.model.loadSerialized(data)
     setCurrentBlueprint({ id, name, roomType: roomType || DEFAULT_ROOM_TYPE })
     setActiveTab('design')
-    setViewMode('3d')
-  }, [])
+    handleViewChange('3d')
+  }, [handleViewChange])
 
   const handleUnitChange = useCallback(
     (unit) => {
@@ -541,12 +541,13 @@ export default function PlannerPage() {
 
   return (
     <div className="relative h-full w-full">
-      <div className="absolute left-0 right-0 top-0 z-50">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-50">
         <TopNavBar
           activeTab={activeTab}
           onTabChange={handleTabChange}
           viewMode={viewMode}
           onViewModeChange={handleViewChange}
+          onCenter={() => blueprint3dRef.current?.three.centerCamera()}
           onSettingsClick={() => setSettingsOpen(true)}
           onRoomsClick={() => setRoomsPanelOpen(true)}
           onExportClick={() => setExportDialogOpen(true)}
@@ -564,7 +565,17 @@ export default function PlannerPage() {
       <div ref={contentRef} className="relative h-full w-full overflow-hidden">
         {/* Projects tab */}
         <div className="absolute inset-0" style={{ display: activeTab === 'projects' ? 'block' : 'none' }}>
-          {activeTab === 'projects' && <ProjectsView onOpenFloorplan={handleOpenFloorplan} />}
+          {activeTab === 'projects' && (
+            <ProjectsView
+              onOpenFloorplan={handleOpenFloorplan}
+              onRenamed={(id, name) => setCurrentBlueprint((plan) => plan?.id === id ? { ...plan, name } : plan)}
+              onDeleted={(id) => {
+                if (currentBlueprint?.id !== id) return
+                setDraftRoomType(currentBlueprint.roomType)
+                setCurrentBlueprint(null)
+              }}
+            />
+          )}
         </div>
 
         {/* Design + Items tabs share the same canvas underneath */}
@@ -592,20 +603,19 @@ export default function PlannerPage() {
             )}
           </div>
 
-          <div id="floorplanner" className="absolute inset-0 bg-blueprint-grid" style={{ display: viewMode === '2d' ? 'block' : 'none' }}>
+          <div id="floorplanner" className="absolute inset-0 bg-[#f1f5fb]" style={{ display: viewMode === '2d' ? 'block' : 'none' }}>
             <canvas id="floorplanner-canvas" ref={floorplannerCanvasRef}></canvas>
             {viewMode === '2d' && (
               <>
                 <FloorplannerControls
                   mode={floorplannerMode}
                   onModeChange={handleFloorplannerModeChange}
-                  onDone={handleFloorplannerDone}
+                  percent={zoomPercent}
                   onZoomIn={handleZoomIn}
                   onZoomOut={handleZoomOut}
                   onFitView={handleFitView}
                 />
                 <ControlsHelp viewMode="2d" />
-                <ZoomIndicator percent={zoomPercent} />
                 {floorplannerMode === 'draw' && <DrawingLengthTooltip info={drawingLength} />}
                 {floorplannerMode === 'cut' && <CutLengthTooltip info={cutLength} />}
                 {floorplannerMode === 'measure' && <MeasureTooltip info={measureLength} />}
@@ -613,7 +623,7 @@ export default function PlannerPage() {
             )}
           </div>
 
-          {selectedItem && !textureType && (
+          {activeTab === 'design' && viewMode === '3d' && selectedItem && !textureType && (
             <div
               className={cn(
                 'absolute z-[70]',
@@ -633,7 +643,7 @@ export default function PlannerPage() {
             </div>
           )}
 
-          {textureType && (
+          {activeTab === 'design' && viewMode === '3d' && textureType && (
             <div
               className={cn(
                 'absolute z-[70] overflow-y-auto',
@@ -647,12 +657,6 @@ export default function PlannerPage() {
           )}
         </div>
       </div>
-
-      {currentBlueprint && activeTab !== 'projects' && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-40">
-          <span className="rounded bg-surface/40 px-2 py-1 text-xs text-ink-muted/70 backdrop-blur-sm">{currentBlueprint.name}</span>
-        </div>
-      )}
 
       <ItemsDrawer isOpen={activeTab === 'items'} onClose={() => setActiveTab('design')} onItemSelect={handleItemSelect} onAddGenerated={handleAddGeneratedItem} />
 
@@ -680,11 +684,12 @@ export default function PlannerPage() {
         onSave={handleSaveFloorplan}
         saving={saving}
         defaultName={`Floorplan ${new Date().toLocaleDateString()}`}
-        defaultRoomType={currentBlueprint?.roomType || DEFAULT_ROOM_TYPE}
+        defaultRoomType={currentBlueprint?.roomType || draftRoomType}
       />
 
       {currentBlueprint?.id && (
-        <RenderCarousel blueprint3dRef={blueprint3dRef} project={currentBlueprint} captureTopDownSnapshot={captureTopDownSnapshot} />
+        <RenderCarousel visible={activeTab === 'design' && viewMode === '3d' && !selectedItem && !textureType}
+          blueprint3dRef={blueprint3dRef} project={currentBlueprint} captureTopDownSnapshot={captureTopDownSnapshot} />
       )}
     </div>
   )

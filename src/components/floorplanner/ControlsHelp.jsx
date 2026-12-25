@@ -29,7 +29,7 @@ export function ControlsHelp({ viewMode = '3d' }) {
       <button
         onClick={() => setOpen(true)}
         aria-label="Show controls"
-        className="fixed bottom-5 right-5 z-[80] flex h-11 w-11 items-center justify-center rounded-full bg-surface border border-line shadow-panel text-ink-muted hover:text-ink transition-colors"
+        className="glass viewport-corner right-3 flex size-11 items-center justify-center rounded-full text-ink-muted hover:text-ink md:right-5"
       >
         <HelpCircle className="h-5 w-5" />
       </button>
@@ -40,7 +40,7 @@ export function ControlsHelp({ viewMode = '3d' }) {
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-[90vw] max-w-sm rounded-lg bg-surface shadow-pop animate-scale-in"
+            className="glass max-h-[85dvh] w-[90vw] max-w-sm overflow-y-auto rounded-3xl animate-scale-in"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">

@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Box, Circle, Search, Upload, PackageSearch, Milestone, TrendingUp } from 'lucide-react'
-import { toast } from 'sonner'
 import { fetchItems } from '../../api/functions'
 import { ITEM_CATEGORIES } from '../../lib/constants'
 import { Input } from '../ui/Input'
@@ -14,6 +13,7 @@ import { cn } from '../../lib/utils'
 export function ItemsList({ onItemSelect, onAddGenerated }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -21,12 +21,13 @@ export function ItemsList({ onItemSelect, onAddGenerated }) {
 
   const load = useCallback(async () => {
     setLoading(true)
+    setFailed(false)
     try {
       const data = await fetchItems({ category: category === 'all' ? undefined : category, search: search || undefined })
       setItems(data)
     } catch (error) {
       console.error('Failed to load items:', error)
-      toast.error('Could not load the item catalog.')
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -52,7 +53,7 @@ export function ItemsList({ onItemSelect, onAddGenerated }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="h-full overflow-y-auto">
       <div className="space-y-3 border-b border-line p-3.5 md:p-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -84,7 +85,7 @@ export function ItemsList({ onItemSelect, onAddGenerated }) {
           Upload your own model
         </Button>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-4 gap-1.5">
           <button
             onClick={() => onAddGenerated?.('stairs')}
             className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border border-line bg-paper px-2 py-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-primary hover:text-primary"
@@ -119,6 +120,8 @@ export function ItemsList({ onItemSelect, onAddGenerated }) {
       <div className="flex-1 overflow-y-auto p-3.5 md:p-4">
         {loading ? (
           <GridSkeleton count={6} />
+        ) : failed ? (
+          <EmptyState icon={PackageSearch} title="Could not load the item catalog" action={<Button onClick={load}>Retry</Button>} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={PackageSearch}
