@@ -178,8 +178,8 @@ export class Main {
   private getSkyboxColors(): { topColor: number; bottomColor: number } {
     // Default colors (fallback if CSS variables are not available)
     // Using subtle sky gradient for better wall contrast
-    const defaultTopColor = 0xE8F4F8 // Very light sky blue
-    const defaultBottomColor = 0xD5D5D0 // Light warm gray
+    const defaultTopColor = 0xf7fbff
+    const defaultBottomColor = 0xe7effa
 
     // Try to read from CSS variables (browser environment only)
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -370,6 +370,7 @@ export class Main {
   }
 
   public updateWindowSize(): void {
+    if (!this.element.clientWidth) return
     const rect = this.element.getBoundingClientRect()
     this.heightMargin = rect.top
     this.widthMargin = rect.left
@@ -396,9 +397,9 @@ export class Main {
 
     this.controls.target = pan
 
-    const distance = this.model.floorplan.getSize().z * 1.5
-
-    const offset = pan.clone().add(new THREE.Vector3(0, distance, distance))
+    const size = this.model.floorplan.getSize()
+    const distance = Math.max(340, size.z * 1.62, size.x * 1.35 / this.camera.aspect)
+    const offset = pan.clone().add(new THREE.Vector3(-0.45, 1.1, 0.9).multiplyScalar(distance))
     this.camera.position.copy(offset)
 
     this.controls.update()
@@ -484,10 +485,13 @@ export class Main {
     return this.viewMode
   }
 
-  public setViewMode(mode: '2d' | '3d'): void {
+  public setViewMode(mode: '2d' | '3d', animateCamera = true): void {
     if (this.viewMode === mode) return
 
     this.viewMode = mode
+    // The editor swaps to its own drawing canvas; only the standalone
+    // viewer needs to animate the WebGL camera into a top-down view.
+    if (!animateCamera) return
 
     if (mode === '2d') {
       // Save current 3D position

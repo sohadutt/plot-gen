@@ -1103,7 +1103,7 @@ export class Floorplanner {
   }
 
   /** Fits all floorplan corners inside the current canvas. */
-  public fitToView(padding = 56): void {
+  public fitToView(padding = 32): void {
     const corners = this.floorplan.getCorners()
     if (corners.length === 0) {
       this.resetZoom()
@@ -1124,7 +1124,9 @@ export class Floorplanner {
     const canvasWidth = Math.max(this.canvasElement.clientWidth, 1)
     const canvasHeight = Math.max(this.canvasElement.clientHeight, 1)
     const usableWidth = Math.max(canvasWidth - padding * 2, canvasWidth * 0.4, 1)
-    const usableHeight = Math.max(canvasHeight - padding * 2, canvasHeight * 0.4, 1)
+    // Keep the outer walls clear of the floating header and drawing tools.
+    const verticalPadding = Math.max(padding, canvasWidth < 768 ? 146 : 106)
+    const usableHeight = Math.max(canvasHeight - verticalPadding * 2, canvasHeight * 0.4, 1)
     const widthCm = Math.max(xMax - xMin, 100)
     const heightCm = Math.max(yMax - yMin, 100)
     const requiredCmPerPixel = Math.max(widthCm / usableWidth, heightCm / usableHeight)

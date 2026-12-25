@@ -82,12 +82,9 @@ export function buildStairsGeometry(rawParams: Partial<StairsParams>): THREE.Buf
   const boxes: THREE.BufferGeometry[] = []
   for (let i = 0; i < stepCount; i++) {
     const boxHeight = (i + 1) * stepHeight
-    const boxDepth = (i + 1) * stepDepth
-    const box = new THREE.BoxGeometry(width, boxHeight, boxDepth)
-    // BoxGeometry is centered on its own origin — shift so the bottom sits
-    // at y=0 and the front face sits at z=0 (steps stack away from the
-    // approach direction, toward +z).
-    box.translate(0, boxHeight / 2, boxDepth / 2)
+    const box = new THREE.BoxGeometry(width, boxHeight, stepDepth)
+    // Each tread occupies its own strip along +Z, leaving lower steps exposed.
+    box.translate(0, boxHeight / 2, (i + 0.5) * stepDepth)
     boxes.push(box)
   }
 

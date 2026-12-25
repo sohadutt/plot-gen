@@ -37,7 +37,9 @@ export class Edge {
     this.renderer = renderer
     this.wall = edge.wall
     this.front = edge.front
-    this.lightMap = this.textureLoader.load('https://cdn-images.lumenfeng.com/models-cover/walllightmap.png')
+    this.lightMap = this.textureLoader.load('https://cdn-images.lumenfeng.com/models-cover/walllightmap.png', () => {
+      this.controls.needsUpdate = true
+    })
     this.lightMap.colorSpace = THREE.SRGBColorSpace
 
     // Bind functions once and store references
@@ -132,7 +134,7 @@ export class Edge {
     const cb =
       callback ||
       (() => {
-        ;(this.scene as any).needsUpdate = true
+        this.controls.needsUpdate = true
       })
     const textureData = this.edge.getTexture()
     const stretch = textureData.stretch

@@ -12,7 +12,7 @@ export class Floor {
   private readonly baseColor = 0xffffff
   private readonly hoverColor = 0xdce8fb
 
-  constructor(scene: THREE.Scene, room: Room, renderer: THREE.WebGLRenderer) {
+  constructor(scene: THREE.Scene, room: Room, renderer: THREE.WebGLRenderer, private requestRender: () => void) {
     this.scene = scene
     this.room = room
     this.renderer = renderer
@@ -56,7 +56,13 @@ export class Floor {
     } else {
       // setup texture
       const textureLoader = new THREE.TextureLoader()
-      const floorTexture = textureLoader.load(textureSettings.url)
+      // Leave the solid material visible until the image is ready. Otherwise
+      // a stationary camera can retain the first frame's black placeholder.
+      const floorTexture = textureLoader.load(textureSettings.url, (texture) => {
+        floorMaterialTop.map = texture
+        floorMaterialTop.needsUpdate = true
+        this.requestRender()
+      })
       floorTexture.wrapS = THREE.RepeatWrapping
       floorTexture.wrapT = THREE.RepeatWrapping
       floorTexture.repeat.set(1, 1)
@@ -66,7 +72,6 @@ export class Floor {
       floorTexture.minFilter = THREE.LinearMipmapLinearFilter
       floorTexture.magFilter = THREE.LinearFilter
       floorMaterialTop = new THREE.MeshPhongMaterial({
-        map: floorTexture,
         side: THREE.DoubleSide,
         // ambient: 0xffffff, TODO_Ekki
         color: 0xffffff, // Changed from 0xcccccc to 0xffffff for brighter floor

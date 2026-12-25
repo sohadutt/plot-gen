@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { fetchFloorplans, deleteFloorplan, updateFloorplan } from '../api/functions'
+import { fetchFloorplans, deleteFloorplan, duplicateFloorplan, updateFloorplan } from '../api/functions'
 
 const initialQuery = { roomType: 'all', visibility: 'all', search: '', sort: 'edited', page: 1 }
 const empty = { projects: [], total: 0, shared: 0, categories: {} }
@@ -54,8 +54,22 @@ export function useFloorplans({ pageSize = 20, stats = false } = {}) {
       await deleteFloorplan(id)
       toast.success('Floorplan deleted.')
       reload()
+      return true
     } catch {
       toast.error('Could not delete floorplan.')
+      return false
+    }
+  }
+
+  async function handleDuplicate(project, name) {
+    try {
+      await duplicateFloorplan(project.id, name)
+      toast.success(`Created private copy “${name}”.`)
+      filter(initialQuery)
+      return true
+    } catch {
+      toast.error('Could not copy this floorplan. Please try again.')
+      return false
     }
   }
 
@@ -79,6 +93,7 @@ export function useFloorplans({ pageSize = 20, stats = false } = {}) {
     ...result, query, filter, loading, failed, reload, pages: Math.ceil(result.total / pageSize),
     actions: {
       onDelete: handleDelete,
+      onDuplicate: handleDuplicate,
       onRename: (project, name) => change(project, { name }, 'Project renamed.'),
       onTogglePublic: (project, isPublic) => change(project, { isPublic }, isPublic ? 'Public link enabled.' : 'Public link revoked.')
     }

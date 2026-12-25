@@ -5,13 +5,14 @@ import { ItemsList } from './ItemsList'
 export function ItemsDrawer({ isOpen, onClose, onItemSelect, onAddGenerated }) {
   return (
     <>
-      {isOpen && <div className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />}
+      {isOpen && <div className="fixed inset-0 z-40 bg-slate-950/25 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />}
 
       <div
+        inert={!isOpen}
         className={cn(
-          'fixed bottom-0 right-0 top-0 z-50 w-full border-line bg-surface md:w-[380px] md:border-l',
+          'glass fixed bottom-0 right-0 top-0 z-50 w-full md:inset-y-3 md:right-3 md:w-[390px] md:rounded-3xl',
           'transition-transform duration-300 ease-in-out',
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+          isOpen ? 'translate-x-0' : 'translate-x-[calc(100%+4rem)]'
         )}
       >
         <div className="flex h-full flex-col">
@@ -26,8 +27,8 @@ export function ItemsDrawer({ isOpen, onClose, onItemSelect, onAddGenerated }) {
             </button>
           </div>
 
-          <div className="flex-1 overflow-hidden pb-[calc(env(safe-area-inset-bottom)+4.75rem)] md:pb-0">
-            <ItemsList onItemSelect={onItemSelect} onAddGenerated={onAddGenerated} />
+          <div className="flex-1 overflow-hidden pb-[env(safe-area-inset-bottom)]">
+            {isOpen && <ItemsList onItemSelect={onItemSelect} onAddGenerated={onAddGenerated} />}
           </div>
         </div>
       </div>

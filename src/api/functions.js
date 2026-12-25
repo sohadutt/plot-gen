@@ -448,6 +448,12 @@ export async function createFloorplan(payload) {
   return toFloorplanFull(unwrapData(res.data))
 }
 
+export async function duplicateFloorplan(id, name) {
+  const { roomType, layoutData, thumbnailUrl } = await fetchFloorplanById(id)
+  if (!Object.keys(layoutData).length) throw new Error('Missing saved layout')
+  return createFloorplan({ name, roomType, layoutData, thumbnailUrl, isPublic: false })
+}
+
 export async function updateFloorplan(id, payload) {
   const data = toFloorplanPayload(payload)
   const summary = Object.keys(data).every((key) => key === 'name' || key === 'is_public')

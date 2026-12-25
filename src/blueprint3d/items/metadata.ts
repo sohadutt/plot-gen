@@ -37,8 +37,7 @@ export interface Metadata {
    * `viewBox` is in cm, centered on the item's origin (matching how
    * getCorners() lays out the item's footprint) at the item's *default*
    * size — paths are scaled to the item's current (possibly resized)
-   * width/depth at draw time. When absent, the 2D view falls back to
-   * drawing a plain rectangle sized to the item's current footprint.
+   * width/depth at draw time. When absent, the 2D view projects the mesh.
    */
   viewerData?: {
     viewBox: { width: number; height: number }

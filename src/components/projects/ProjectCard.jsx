@@ -1,222 +1,148 @@
-import { useState, useRef, useEffect } from 'react'
-import { Trash2, Home, Share2, Check, Copy, Pencil, Loader2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Trash2, Home, Share2, Copy, Pencil, Loader2, Ellipsis, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ROOM_TYPES } from '../../lib/constants'
-import { formatRelativeTime, cn } from '../../lib/utils'
+import { formatRelativeTime } from '../../lib/utils'
 import { Switch } from '../ui/Switch'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/Dialog'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../ui/DropdownMenu'
 import { Input } from '../ui/Input'
 import { Button } from '../ui/Button'
 
-export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRename }) {
-  const [confirming, setConfirming] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
-  const [sharing, setSharing] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [renameOpen, setRenameOpen] = useState(false)
-  const [draftName, setDraftName] = useState(project.name)
-  const [renaming, setRenaming] = useState(false)
-  const shareRef = useRef(null)
+const actions = {
+  rename: { label: 'Rename', icon: Pencil, description: 'Update the name shown in your workspace.' },
+  duplicate: { label: 'Make a copy', icon: Copy, description: 'Copy the last saved layout into a private floorplan. Renders and public links stay with the original.' },
+  share: { label: 'Share', icon: Share2, description: 'Anyone with the public link can view this floorplan and its completed renders. Turning sharing off permanently revokes the link.' },
+  delete: { label: 'Delete', icon: Trash2, description: 'This permanently deletes the saved floorplan and its public link. You can’t undo this action.' }
+}
+
+export function ProjectCard({ project, onOpen, onDelete, onTogglePublic, onRename, onDuplicate }) {
+  const [action, setAction] = useState(null)
+  const [draftName, setDraftName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const trigger = useRef(null)
   const roomLabel = ROOM_TYPES.find((r) => r.value === project.roomType)?.label || project.roomType
-
   const shareUrl = project.shareToken ? `${window.location.origin}/view/${project.shareToken}` : ''
-  const waitingForShareUrl = project.isPublic && !shareUrl
+  const name = draftName.trim()
+  const needsName = action === 'rename' || action === 'duplicate'
 
-  useEffect(() => {
-    if (!shareOpen) return
-    const handleClickOutside = (e) => {
-      if (shareRef.current && !shareRef.current.contains(e.target)) setShareOpen(false)
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [shareOpen])
-
-  const handleCopyLink = async () => {
-    if (!shareUrl) return
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || (needsName && !name)) return
+    setBusy(true)
     try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
-      toast.success('Link copied.')
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error('Could not copy the link.')
+      const completed = action === 'delete'
+        ? await onDelete(project.id)
+        : action === 'duplicate'
+          ? await onDuplicate(project, name)
+          : await onRename(project, name)
+      if (completed) setAction(null)
+    } finally {
+      setBusy(false)
     }
   }
 
-  const handleRename = async (event) => {
-    event.preventDefault()
-    const nextName = draftName.trim()
-    if (!nextName || nextName === project.name) {
-      setRenameOpen(false)
-      return
-    }
-
-    setRenaming(true)
+  async function toggleSharing(checked) {
+    setBusy(true)
     try {
-      if (await onRename?.(project, nextName)) setRenameOpen(false)
+      await onTogglePublic(project, checked)
     } finally {
-      setRenaming(false)
+      setBusy(false)
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      toast.success('Link copied.')
+    } catch {
+      toast.error('Could not copy the link. Select the address to copy it manually.')
     }
   }
 
   return (
-    <div
-      className={cn(
-        'group relative z-0 flex flex-col overflow-visible rounded-lg border border-line bg-surface transition-shadow hover:z-10 hover:shadow-sm',
-        (shareOpen || confirming) && 'z-20'
-      )}
-    >
-      <button onClick={() => onOpen(project)} className="flex flex-col text-left">
-        <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-lg bg-paper">
+    <article className="relative min-w-0 rounded-2xl border border-line bg-surface transition-shadow hover:shadow-panel">
+      <button onClick={() => onOpen(project)} className="block w-full rounded-2xl text-left">
+        <span className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-t-2xl bg-blueprint-grid">
           {project.thumbnailUrl ? (
             <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={project.thumbnailUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <Home className="h-8 w-8 text-line-strong" strokeWidth={1.5} />
+            <Home className="size-9 text-primary/60" strokeWidth={1.5} />
           )}
-        </div>
-        <div className="w-full p-3">
-          <p className="truncate text-sm font-medium text-ink">{project.name}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted">
+        </span>
+        <span className="block p-3.5">
+          <span className="block truncate text-sm font-semibold">{project.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
             <span>{roomLabel}</span>
             <span>·</span>
             <span>{formatRelativeTime(project.updatedAt)}</span>
-            {project.isPublic && (
-              <>
-                <span>·</span>
-                <span className="text-primary">Public</span>
-              </>
-            )}
-          </div>
-        </div>
+            {project.isPublic && <span className="text-primary">· Public</span>}
+          </span>
+        </span>
       </button>
 
-      <div className="absolute right-2 top-2 flex items-center gap-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" style={shareOpen || confirming || renameOpen ? { opacity: 1 } : undefined}>
-        {onRename && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setDraftName(project.name)
-              setRenameOpen(true)
-            }}
-            aria-label="Rename project"
-            title="Rename project"
-            className="flex h-8 w-8 items-center justify-center rounded-md bg-surface/90 text-ink-muted shadow-sm transition-colors hover:bg-paper hover:text-ink md:h-7 md:w-7"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button ref={trigger} size="icon" className="glass absolute top-2 right-2" aria-label={`Actions for ${project.name}`}>
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="rounded-2xl p-1.5">
+          {Object.entries(actions).map(([key, { label, icon: Icon }]) => (
+            <DropdownMenuItem key={key} destructive={key === 'delete'} className="px-3 py-2.5"
+              onSelect={() => {
+                setDraftName(key === 'duplicate' ? `Copy of ${project.name}`.slice(0, 100) : project.name)
+                setAction(key)
+              }}>
+              <Icon className="size-4" />{label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
-        <div ref={shareRef} className="relative">
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setShareOpen((v) => !v)
-            }}
-            aria-label="Share floorplan"
-            className={cn(
-              'flex h-8 w-8 items-center justify-center rounded-md shadow-sm transition-colors md:h-7 md:w-7',
-              project.isPublic ? 'bg-primary text-white' : 'bg-surface/90 text-ink-muted hover:bg-paper'
-            )}
-          >
-            <Share2 className="h-3.5 w-3.5" />
-          </button>
-
-          {shareOpen && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 top-8 z-20 w-64 rounded-lg border border-line bg-surface p-3 text-left shadow-panel"
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm font-medium text-ink">Public link</span>
-                <Switch aria-label="Public link" disabled={sharing} checked={!!project.isPublic} onCheckedChange={async (checked) => {
-                  setSharing(true)
-                  setCopied(false)
-                  try {
-                    await onTogglePublic?.(project, checked)
-                  } finally {
-                    setSharing(false)
-                  }
-                }} />
-              </div>
-
-              {project.isPublic ? (
-                <>
-                  <p className="mb-2 text-xs text-ink-muted">Anyone with this link can view the floorplan and completed renders. Turning sharing off permanently revokes this link.</p>
-                  {waitingForShareUrl ? (
-                    <div className="rounded-md border border-line bg-paper px-2 py-2 text-xs text-ink-muted">
-                      Creating public link...
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1">
-                      <input
-                        readOnly
-                        value={shareUrl}
-                        onFocus={(e) => e.target.select()}
-                        className="h-8 min-w-0 flex-1 truncate rounded-md border border-line bg-paper px-2 text-xs text-ink"
-                      />
-                      <button
-                        onClick={handleCopyLink}
-                        disabled={!shareUrl}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted hover:bg-paper hover:text-ink disabled:pointer-events-none disabled:opacity-50"
-                        aria-label="Copy link"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-xs text-ink-muted">Create a public link to this floorplan and its completed renders.</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            if (confirming) {
-              onDelete(project.id)
-            } else {
-              setConfirming(true)
-              setTimeout(() => setConfirming(false), 2500)
-            }
-          }}
-          aria-label="Delete floorplan"
-          className={cn(
-            'flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium shadow-sm transition-colors md:h-7',
-            confirming ? 'bg-danger text-white' : 'bg-surface/90 text-danger hover:bg-danger-soft'
-          )}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {confirming && 'Confirm'}
-        </button>
-      </div>
-
-      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-        <DialogContent className="max-w-sm">
+      <Dialog open={!!action} onOpenChange={(open) => { if (!busy && !open) setAction(null) }}>
+        <DialogContent className="max-w-sm" showClose={!busy} onCloseAutoFocus={() => trigger.current?.focus()}>
           <DialogHeader>
-            <DialogTitle>Rename project</DialogTitle>
-            <DialogDescription>Update the project name shown in your workspace.</DialogDescription>
+            <DialogTitle className="pr-6 wrap-anywhere">
+              {needsName ? actions[action].label : `${actions[action]?.label} “${project.name}”`}
+            </DialogTitle>
+            <DialogDescription>{actions[action]?.description}</DialogDescription>
           </DialogHeader>
-
-          <form onSubmit={handleRename}>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-muted">Name</span>
-              <Input maxLength={100} value={draftName} onChange={(event) => setDraftName(event.target.value)} autoFocus />
-            </label>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setRenameOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={renaming || !draftName.trim()}>
-                {renaming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Rename'}
-              </Button>
-            </DialogFooter>
-          </form>
+          {action === 'share' ? (
+            <>
+              <div className="flex items-center justify-between text-sm font-medium">
+                Public link
+                <Switch aria-label="Public link" disabled={busy} checked={!!project.isPublic} onCheckedChange={toggleSharing} />
+              </div>
+              {project.isPublic && (
+                <div className="mt-4 flex items-center gap-2">
+                  <Input aria-label="Share address" readOnly value={shareUrl} placeholder="Creating public link…" onFocus={(e) => e.target.select()} />
+                  <Button aria-label="Copy link" size="icon" className="shrink-0" disabled={!shareUrl || busy} onClick={copyLink}>
+                    <Link2 />
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              {needsName && (
+                <label className="block text-sm font-medium">
+                  Name
+                  <Input className="mt-2" maxLength={100} disabled={busy} value={draftName} onChange={(e) => setDraftName(e.target.value)} />
+                </label>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setAction(null)}>Cancel</Button>
+                <Button type="submit" variant={action === 'delete' ? 'danger' : 'primary'}
+                  disabled={busy || (needsName && !name) || (action === 'rename' && name === project.name)}>
+                  {busy && <Loader2 className="animate-spin" />}
+                  {actions[action]?.label}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
-    </div>
+    </article>
   )
 }
